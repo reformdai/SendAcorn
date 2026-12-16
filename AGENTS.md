@@ -5,10 +5,10 @@ Zero-dependency Python 3 LAN cross-device workbench (`landesk`): two-way RAM-onl
 
 ## Directory Layout
 - `src/landesk/` — pure Python 3.9+ standard-library package (zero third-party runtime dependencies)
-  - `cli.py` — CLI entry point & LAN IP discovery
-  - `qr.py` — pure-Python ISO 18004 QR encoder (terminal UTF-8 + inline SVG)
-  - `server.py` — threaded HTTP server & REST APIs
-  - `ui.py` — responsive single-page web UI (ZH/EN toggle)
+  - `cli.py` — CLI entry point & argument validation
+  - `qr.py` — pure-Python ISO 18004 QR encoder (terminal UTF-8/ASCII + inline SVG)
+  - `server.py` — threaded HTTP server, LAN IP discovery, & REST APIs
+  - `ui.py` — responsive single-page web UI (ZH/EN + Light/Dark toggle)
 - `tests/` — stdlib `unittest` suite covering unit + live HTTP end-to-end flows
 
 ## Commands

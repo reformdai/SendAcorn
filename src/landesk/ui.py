@@ -4,840 +4,1939 @@ from __future__ import annotations
 import html
 import json
 
-
-def render_index_html(prefix: str, lan_url: str, version: str) -> bytes:
-    page = f"""<!doctype html>
+_HTML_TEMPLATE = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>LanDesk · LAN Workbench</title>
 <style>
-  :root {{
-    --bg: #f4f6fb;
-    --card: #ffffff;
-    --ink: #0f172a;
-    --muted: #64748b;
-    --line: #e2e8f0;
-    --primary: #2563eb;
-    --primary-hover: #1d4ed8;
-    --primary-soft: #eff6ff;
-    --ok: #059669;
-    --ok-soft: #ecfdf5;
-    --warn: #d97706;
-    --warn-soft: #fef3c7;
-    --danger: #dc2626;
-    --danger-soft: #fef2f2;
-    --radius: 14px;
-    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
-  }}
-  * {{ box-sizing: border-box; }}
-  body {{
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    line-height: 1.5;
-  }}
-  .wrap {{ max-width: 1180px; margin: 0 auto; padding: 22px 20px 64px; }}
+:root {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --subtle: #f1f1ed;
+  --hover: #f7f7f4;
+  --ink: #141413;
+  --ink-2: #4a4a46;
+  --muted: #6b6b64;
+  --line: rgba(20, 20, 19, 0.09);
+  --line-strong: rgba(20, 20, 19, 0.16);
+  --accent: #2457f5;
+  --accent-soft: rgba(36, 87, 245, 0.08);
+  --primary-bg: #141413;
+  --primary-hover: #2c2c29;
+  --primary-ink: #ffffff;
+  --ok: #137a55;
+  --ok-soft: rgba(19, 122, 85, 0.1);
+  --warn: #a15c07;
+  --warn-soft: rgba(161, 92, 7, 0.09);
+  --err: #c42323;
+  --err-soft: rgba(196, 35, 35, 0.09);
+  --shadow: 0 1px 2px rgba(20, 20, 19, 0.04), 0 10px 28px -16px rgba(20, 20, 19, 0.1);
+  --shadow-lg: 0 24px 60px -18px rgba(20, 20, 19, 0.24), 0 0 0 1px var(--line);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --text-head: 15px;
+  --text-body: 14px;
+  --text-sm: 13px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  /* Header */
-  .topbar {{
+[data-theme="dark"] {
+  --bg: #0d0e10;
+  --surface: #141619;
+  --subtle: #1b1e22;
+  --hover: #191c20;
+  --ink: #f0f0ed;
+  --ink-2: #b9bcc2;
+  --muted: #8b9099;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.16);
+  --accent: #5e8bff;
+  --accent-soft: rgba(94, 139, 255, 0.13);
+  --primary-bg: #f0f0ed;
+  --primary-hover: #dcdcd7;
+  --primary-ink: #111214;
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.12);
+  --warn: #f5b942;
+  --warn-soft: rgba(245, 185, 66, 0.12);
+  --err: #f87171;
+  --err-soft: rgba(248, 113, 113, 0.12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 28px -16px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 28px 70px -16px rgba(0, 0, 0, 0.72), 0 0 0 1px var(--line-strong);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+svg.ic { width: 16px; height: 16px; flex-shrink: 0; display: block; }
+
+/* Top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 30;
+  height: 58px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--line);
+}
+.topbar-in {
+  max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 20px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+}
+.brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
+.mark {
+  width: 28px; height: 28px; border-radius: 8px;
+  background: var(--primary-bg); color: var(--primary-ink);
+  display: grid; place-items: center; flex-shrink: 0;
+}
+.wordmark { font-size: 16px; font-weight: 700; letter-spacing: -0.025em; }
+.ver-tag { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+.vdiv { width: 1px; height: 16px; background: var(--line-strong); flex-shrink: 0; }
+
+.conn-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  border: 0; background: transparent; padding: 5px 8px; border-radius: 7px;
+  font-size: var(--text-sm); color: var(--muted); white-space: nowrap;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+.conn-btn:hover { background: var(--subtle); color: var(--ink); }
+.conn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex-shrink: 0; }
+.conn-btn.warn { color: var(--warn); }
+.conn-btn.warn .conn-dot { background: var(--warn); }
+.conn-btn.err { color: var(--err); }
+.conn-btn.err .conn-dot { background: var(--err); }
+
+/* Segmented nav */
+.nav {
+  display: inline-flex; align-items: center; gap: 2px;
+  background: var(--subtle); border: 1px solid var(--line);
+  padding: 3px; border-radius: 9px;
+}
+.nav button {
+  border: 0; background: transparent; color: var(--muted);
+  height: 30px; padding: 0 13px; border-radius: 6px;
+  font-size: var(--text-sm); font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.nav button:hover { color: var(--ink); }
+.nav button.on {
+  background: var(--surface); color: var(--ink); font-weight: 600;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.08);
+}
+.nav .num { color: var(--muted); font-weight: 500; }
+.nav .m-only { display: none; }
+
+.tools { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 32px; padding: 0 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink);
+  font-size: var(--text-sm); font-weight: 500; white-space: nowrap; text-decoration: none;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 140ms var(--ease);
+}
+.btn:hover { background: var(--hover); border-color: color-mix(in srgb, var(--ink) 24%, transparent); }
+.btn:active { transform: translateY(0.5px); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; transform: none; }
+.btn.pri {
+  background: var(--primary-bg); border-color: var(--primary-bg); color: var(--primary-ink);
+  font-weight: 600;
+}
+.btn.pri:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.quiet:hover { background: var(--subtle); color: var(--ink); border-color: transparent; }
+.btn.danger:hover { background: var(--err-soft); color: var(--err); border-color: transparent; }
+.btn.ok { background: var(--ok-soft) !important; border-color: color-mix(in srgb, var(--ok) 35%, transparent) !important; color: var(--ok) !important; }
+.btn.icon { width: 32px; padding: 0; }
+.btn.sm { height: 28px; padding: 0 9px; border-radius: 7px; }
+.btn.sm.icon { width: 28px; padding: 0; }
+
+/* Main container */
+.shell { max-width: 1180px; margin: 0 auto; padding: 20px 20px 44px; }
+
+/* Banners */
+.banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 11px 14px; border-radius: var(--radius); margin-bottom: 16px;
+  font-size: var(--text-sm); border: 1px solid var(--line);
+}
+.banner.warn { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 26%, transparent); }
+.banner.err { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 28%, transparent); }
+.banner-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.banner-main b { font-weight: 600; color: var(--ink); }
+.banner-main span { color: var(--ink-2); }
+.banner code { font-family: var(--font-mono); font-size: 13px; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 5px; border-radius: 5px; }
+
+/* Workbench 2-column grid */
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(340px, 0.88fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.pane-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pane-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.pane-title h2 { margin: 0; font-size: var(--text-head); font-weight: 600; letter-spacing: -0.015em; }
+.pane-meta { font-size: var(--text-sm); color: var(--muted); }
+
+/* Composer */
+.composer-wrap { padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.composer {
+  display: flex; flex-direction: column; gap: 8px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px 8px;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), box-shadow 160ms var(--ease);
+}
+.composer:focus-within {
+  background: var(--surface);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.composer textarea {
+  width: 100%; min-width: 0; border: 0; outline: 0; resize: none; background: transparent;
+  font-family: var(--font-mono); font-size: var(--text-body); line-height: 1.55;
+  min-height: 46px; max-height: 200px; color: var(--ink);
+}
+.composer textarea::placeholder { font-family: var(--font-sans); color: var(--muted); }
+.composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.composer-hint { font-size: var(--text-sm); color: var(--muted); }
+.kbd {
+  display: inline-block; font-family: var(--font-mono); font-size: 13px;
+  color: var(--ink-2); background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: 5px; padding: 0 5px; line-height: 1.45;
+}
+
+/* Stream list */
+.list { list-style: none; margin: 0; padding: 0; }
+.clip-row {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  transition: background-color 180ms var(--ease);
+}
+.clip-row:last-child { border-bottom: 0; }
+.clip-row:hover { background: var(--hover); }
+.clip-row.fresh { background: var(--accent-soft); }
+
+.item-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px;
+}
+.item-meta {
+  display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap;
+  font-size: var(--text-sm); color: var(--muted);
+}
+.item-from { color: var(--ink); font-weight: 500; white-space: nowrap; }
+.item-state { color: var(--warn); font-weight: 500; }
+.item-ops { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+.code-block {
+  margin: 0;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code-block.clamp {
+  max-height: calc(1.6em * 5 + 20px);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 68%, transparent 100%);
+}
+.expand-link {
+  margin-top: 6px; padding: 0; border: 0; background: transparent;
+  font-size: var(--text-sm); color: var(--muted); font-weight: 500;
+  transition: color 140ms var(--ease);
+}
+.expand-link:hover { color: var(--ink); }
+
+/* Dropzone */
+.dropzone {
+  margin: 14px 16px;
+  padding: 18px 16px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--subtle);
+  display: flex; align-items: center; gap: 13px;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease);
+}
+.dropzone:hover, .dropzone.over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop-ic {
+  width: 38px; height: 38px; border-radius: 9px;
+  background: var(--surface); border: 1px solid var(--line);
+  display: grid; place-items: center; color: var(--ink); flex-shrink: 0;
+}
+.drop-copy { min-width: 0; flex: 1; }
+.drop-copy b { display: block; font-size: var(--text-body); font-weight: 600; color: var(--ink); }
+.drop-copy span { display: block; font-size: var(--text-sm); color: var(--muted); margin-top: 1px; }
+
+/* File rows */
+.file-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  transition: background-color 160ms var(--ease);
+}
+.file-row:hover { background: var(--hover); }
+.ftype {
+  width: 36px; height: 36px; border-radius: 9px;
+  background: var(--subtle); border: 1px solid var(--line);
+  display: grid; place-items: center; color: var(--ink-2); flex-shrink: 0;
+}
+.finfo { min-width: 0; flex: 1; }
+.fname {
+  font-size: var(--text-body); font-weight: 500; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.fmeta {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: var(--text-sm); color: var(--muted); margin-top: 1px;
+}
+.fmeta .note { color: var(--accent); font-weight: 500; }
+.prog {
+  height: 3px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 7px;
+}
+.prog i {
+  display: block; height: 100%; background: var(--accent);
+  transition: width 180ms linear;
+}
+.fops { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+.empty {
+  padding: 36px 20px; text-align: center; color: var(--muted); font-size: var(--text-body);
+}
+
+/* Snippets view */
+.lib-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.search-wrap { position: relative; flex: 1; min-width: 220px; max-width: 380px; }
+.search-wrap svg {
+  position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none;
+}
+.field {
+  width: 100%; height: 36px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--ink); font-size: var(--text-body);
+  outline: none;
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+.field:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search-wrap .field { padding-left: 34px; }
+textarea.field {
+  height: auto; min-height: 150px; padding: 10px 12px;
+  font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.6; resize: vertical;
+}
+
+.filter-tabs {
+  display: flex; align-items: center; gap: 18px;
+  border-bottom: 1px solid var(--line); margin-bottom: 16px; overflow-x: auto;
+}
+.filter-tabs button {
+  position: relative; border: 0; background: transparent; padding: 9px 2px;
+  font-size: var(--text-sm); font-weight: 500; color: var(--muted); white-space: nowrap;
+  transition: color 150ms var(--ease);
+}
+.filter-tabs button:hover { color: var(--ink); }
+.filter-tabs button.on { color: var(--ink); font-weight: 600; }
+.filter-tabs button.on::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; background: var(--ink); border-radius: 2px;
+}
+
+.snip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.snip-card {
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 16px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.snip-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.snip-title { font-size: var(--text-body); font-weight: 600; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.snip-cat { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
+
+/* Dialogs */
+.scrim {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(13, 14, 16, 0.46);
+  backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.dialog {
+  width: 100%; max-width: 440px; max-height: 90vh; overflow: auto;
+  background: var(--surface); border-radius: 16px; padding: 20px 22px;
+  box-shadow: var(--shadow-lg);
+}
+.dialog-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.dialog-head h3 { margin: 0; font-size: var(--text-head); font-weight: 600; }
+.qr-frame {
+  background: #ffffff; border: 1px solid rgba(20, 20, 19, 0.1);
+  border-radius: 12px; padding: 10px; width: 204px; min-height: 120px;
+  margin: 0 auto 14px; display: grid; place-items: center;
+}
+.qr-frame img { display: block; width: 184px; height: 184px; }
+.qr-err { font-size: var(--text-sm); color: #52525b; text-align: center; padding: 12px; }
+.url-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--subtle); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); padding: 6px 6px 6px 11px; margin-bottom: 16px;
+}
+.url-row code {
+  flex: 1; min-width: 0; font-family: var(--font-mono); font-size: var(--text-sm);
+  color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dev-list { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.dev-list-title { font-size: var(--text-sm); font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+.dev-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0;
+  font-size: var(--text-sm);
+}
+.dev-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--muted); }
+.dev-status i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.dev-status.idle i { background: var(--line-strong); }
+
+details.help { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; font-size: var(--text-sm); color: var(--muted); }
+details.help summary { cursor: pointer; font-weight: 500; color: var(--ink-2); }
+details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+.form-stack { display: flex; flex-direction: column; gap: 12px; }
+.form-grid { display: grid; grid-template-columns: 140px 1fr; gap: 10px; }
+.label { display: block; font-size: var(--text-sm); font-weight: 500; color: var(--ink-2); margin-bottom: 5px; }
+
+/* Global drag overlay */
+.drop-mask {
+  position: fixed; inset: 12px; z-index: 70; pointer-events: none;
+  border: 2px dashed var(--accent); border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  display: grid; place-items: center;
+}
+.drop-mask-box { text-align: center; color: var(--ink); }
+.drop-mask-box b { display: block; font-size: 18px; margin-top: 8px; }
+.drop-mask-box span { font-size: var(--text-body); color: var(--muted); }
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; bottom: 22px; z-index: 80;
+  transform: translate(-50%, 14px); opacity: 0; pointer-events: none;
+  background: var(--primary-bg); color: var(--primary-ink);
+  border-radius: 10px; padding: 9px 14px; font-size: var(--text-sm); font-weight: 500;
+  display: inline-flex; align-items: center; gap: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  max-width: calc(100vw - 28px);
+  transition: transform 200ms var(--ease), opacity 200ms var(--ease);
+}
+.toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.toast button {
+  border: 0; background: transparent; color: #7aa2ff; font-weight: 600; padding: 2px 4px;
+}
+[data-theme="dark"] .toast button { color: #2457f5; }
+
+/* Mobile */
+@media (max-width: 840px) {
+  .topbar { height: auto; }
+  .topbar-in {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 12px; margin-bottom: 18px;
-  }}
-  .brand {{ display: flex; align-items: center; gap: 12px; }}
-  .logo {{
-    width: 40px; height: 40px; border-radius: 11px;
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    color: #fff; display: grid; place-items: center;
-    font-weight: 800; font-size: 17px; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
-  }}
-  .brand h1 {{ font-size: 19px; margin: 0; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }}
-  .ver {{ font-size: 11px; font-weight: 600; color: var(--primary); background: var(--primary-soft); padding: 2px 7px; border-radius: 999px; }}
-  .brand p {{ margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }}
-  .pills {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
-  .pill {{
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--card); border: 1px solid var(--line);
-    padding: 6px 11px; border-radius: 999px; font-size: 12px; color: var(--muted);
-  }}
-  .dot {{ width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }}
-  .dot.warn {{ background: var(--warn); box-shadow: 0 0 0 3px var(--warn-soft); }}
-  .dot.err {{ background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }}
+    row-gap: 10px; padding: 10px 14px;
+  }
+  .brand-group { order: 1; }
+  .tools { order: 2; }
+  .nav { order: 3; flex: 1 0 100%; width: 100%; }
+  .nav button { flex: 1; justify-content: center; height: 34px; }
+  .nav .d-only { display: none; }
+  .nav .m-only { display: inline-flex; }
+  .hide-sm { display: none; }
+  .composer-hint { display: none; }
+  .composer-foot { justify-content: flex-end; }
+  .shell { padding: 14px 14px 36px; }
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .desk[data-m="clip"] #pane-files { display: none; }
+  .desk[data-m="files"] #pane-clip { display: none; }
+  .snip-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid { grid-template-columns: 1fr; }
+  .composer textarea, .field { font-size: 16px; }
+  .btn { height: 38px; }
+  .btn.sm { height: 34px; }
+}
 
-  /* Tabs */
-  .tabs {{
-    display: inline-flex; background: #e8edf5; padding: 4px; border-radius: 11px; margin-bottom: 18px; gap: 4px;
-  }}
-  .tab {{
-    border: none; background: transparent; color: #475569; padding: 8px 16px;
-    border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: all .15s;
-  }}
-  .tab.active {{ background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }}
-  .tab-count {{
-    display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px;
-    font-size: 11px; background: var(--primary-soft); color: var(--primary);
-  }}
-
-  /* Layout */
-  .grid {{ display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: start; }}
-  @media (max-width: 900px) {{ .grid {{ grid-template-columns: 1fr; }} }}
-  .hidden {{ display: none !important; }}
-
-  /* Cards & Buttons */
-  .panel {{
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow);
-  }}
-  .panel-head {{
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
-  }}
-  .panel-title {{ font-size: 15.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; }}
-  .panel-sub {{ font-size: 12px; color: var(--muted); }}
-
-  .btn {{
-    border: 1px solid transparent; background: var(--primary); color: #fff;
-    padding: 7px 14px; border-radius: 8px; cursor: pointer;
-    font-size: 13px; font-weight: 600; transition: all .15s;
-    display: inline-flex; align-items: center; gap: 6px; text-decoration: none;
-  }}
-  .btn:hover {{ background: var(--primary-hover); }}
-  .btn.sm {{ padding: 5px 11px; font-size: 12.5px; border-radius: 7px; }}
-  .btn.ghost {{ background: #f8fafc; color: #334155; border-color: var(--line); }}
-  .btn.ghost:hover {{ background: #f1f5f9; }}
-  .btn.danger {{ background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }}
-  .btn.danger:hover {{ background: #fee2e2; }}
-  .btn.ok {{ background: var(--ok) !important; color: #fff !important; border-color: var(--ok) !important; }}
-
-  /* Inputs */
-  .actions {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }}
-  textarea, input[type="text"] {{
-    width: 100%; padding: 11px 13px;
-    border: 1px solid var(--line); border-radius: 10px;
-    background: #f8fafc; color: var(--ink);
-    font-size: 13px; transition: border-color .15s, background .15s;
-  }}
-  textarea {{
-    min-height: 290px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    line-height: 1.6; resize: vertical;
-  }}
-  textarea:focus, input[type="text"]:focus {{
-    outline: none; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-  }}
-  .foot {{ display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }}
-
-  /* Dropzone & Progress */
-  .dropzone {{
-    border: 2px dashed #cbd5e1; border-radius: 12px; background: #f8fafc;
-    padding: 22px 16px; text-align: center; cursor: pointer; transition: all .15s; margin-bottom: 14px;
-  }}
-  .dropzone:hover, .dropzone.dragover {{ border-color: var(--primary); background: var(--primary-soft); }}
-  .dropzone-title {{ font-size: 14px; font-weight: 600; }}
-  .dropzone-hint {{ font-size: 12px; color: var(--muted); margin-top: 4px; }}
-  .progress-wrap {{ display: none; margin-bottom: 14px; background: #f8fafc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
-  .progress-meta {{ display: flex; justify-content: space-between; font-size: 12px; color: #334155; margin-bottom: 6px; }}
-  .bar-bg {{ height: 7px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }}
-  .bar-fill {{ height: 100%; width: 0%; background: linear-gradient(90deg, #2563eb, #4f46e5); transition: width .12s linear; }}
-
-  /* File List */
-  .file-list {{ display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow-y: auto; }}
-  .file-row {{
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fcfdff;
-  }}
-  .file-info {{ min-width: 0; flex: 1; }}
-  .file-name {{ font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-  .file-meta {{ font-size: 11.5px; color: var(--muted); margin-top: 2px; }}
-  .file-ops {{ display: flex; gap: 6px; flex-shrink: 0; }}
-  .empty {{ text-align: center; padding: 28px 12px; color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 10px; }}
-
-  /* Snippets */
-  .snip-bar {{
-    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px;
-  }}
-  .snip-search {{ flex: 1; min-width: 200px; max-width: 360px; }}
-  .snip-editor {{
-    background: var(--card); border: 1px solid var(--primary); border-radius: var(--radius);
-    padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow);
-  }}
-  .editor-row {{ display: grid; grid-template-columns: 160px 1fr; gap: 10px; margin-bottom: 10px; }}
-  @media (max-width: 640px) {{ .editor-row {{ grid-template-columns: 1fr; }} }}
-  .snip-editor textarea {{ min-height: 120px; margin-bottom: 10px; }}
-  .snip-grid {{ display: grid; grid-template-columns: 1fr; gap: 12px; }}
-  .snip-card {{
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow);
-  }}
-  .snip-head {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }}
-  .snip-meta {{ display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }}
-  .badge {{ background: var(--primary-soft); color: var(--primary); font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }}
-  .snip-title {{ font-size: 14px; font-weight: 600; }}
-  pre {{
-    margin: 0; background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 9px;
-    overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all;
-  }}
-
-  /* Modal */
-  .modal-bg {{
-    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
-    display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 50;
-  }}
-  .modal {{
-    background: var(--card); border-radius: 16px; max-width: 400px; width: 100%;
-    padding: 22px; text-align: center; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
-  }}
-  .modal h3 {{ margin: 0 0 6px; font-size: 17px; }}
-  .modal p {{ margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }}
-  .qr-box {{ display: inline-block; padding: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }}
-  .qr-box img {{ display: block; width: 220px; height: 220px; }}
-  .url-box {{
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
-    background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
-    word-break: break-all; margin-bottom: 14px; color: #334155;
-  }}
-
-  /* Toast */
-  .toast {{
-    position: fixed; right: 20px; bottom: 20px; background: #0f172a; color: #fff;
-    padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 500;
-    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.2); opacity: 0; transform: translateY(10px);
-    pointer-events: none; transition: all .2s; z-index: 60;
-  }}
-  .toast.show {{ opacity: 1; transform: translateY(0); }}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <div class="brand">
-      <div class="logo">⇄</div>
-      <div>
-        <h1>LanDesk <span class="ver">v{html.escape(version)}</span></h1>
-        <p data-i18n="subtitle">RAM-only live clipboard · Streaming file drop · Reusable snippets</p>
-      </div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand-group">
+      <a class="brand" href="#top" id="brandLink">
+        <span class="mark" aria-hidden="true">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 8h11l-3-3"/><path d="M17 16H6l3 3"/>
+          </svg>
+        </span>
+        <span class="wordmark">LanDesk</span>
+        <span class="ver-tag hide-sm">v__VERSION__</span>
+      </a>
+      <span class="vdiv hide-sm"></span>
+      <button class="conn-btn" id="connBtn" type="button">
+        <i class="conn-dot"></i>
+        <span id="connText">Connected</span>
+      </button>
     </div>
-    <div class="pills">
-      <span class="pill"><span class="dot" id="netDot"></span><span id="statusText">Connected</span></span>
-      <button class="btn sm ghost" onclick="openQrModal()" data-i18n="qrBtn">QR Connect</button>
-      <button class="btn sm ghost" onclick="toggleLang()" id="langBtn">中文</button>
+
+    <nav class="nav" role="tablist" aria-label="Workspace">
+      <button role="tab" type="button" class="on d-only" data-view="desk" data-i18n="navDesk">Workbench</button>
+      <button role="tab" type="button" class="on m-only" data-view="clip" data-i18n="navClip">Clipboard</button>
+      <button role="tab" type="button" class="m-only" data-view="files"><span data-i18n="navFiles">Files</span> <span class="num" id="mFileCount">0</span></button>
+      <button role="tab" type="button" data-view="snippets"><span data-i18n="navSnippets">Snippets</span> <span class="num" id="snipCount">0</span></button>
+    </nav>
+
+    <div class="tools">
+      <button class="btn" id="qrOpenBtn" type="button">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h7"/>
+        </svg>
+        <span class="hide-sm" data-i18n="qrBtn">QR Connect</span>
+      </button>
+      <button class="btn quiet sm" id="langBtn" type="button">中文</button>
+      <button class="btn quiet icon" id="themeBtn" type="button" aria-label="Toggle theme">
+        <svg class="ic" id="themeIc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>
+        </svg>
+      </button>
     </div>
   </div>
+</header>
 
-  <div class="tabs">
-    <button class="tab active" id="tab-hub" onclick="switchTab('hub')">
-      <span data-i18n="tabHub">Clipboard &amp; Files</span> <span class="tab-count" id="fileCount">0</span>
-    </button>
-    <button class="tab" id="tab-snippets" onclick="switchTab('snippets')">
-      <span data-i18n="tabSnippets">Snippets</span> <span class="tab-count" id="snipCount">0</span>
-    </button>
-  </div>
+<main class="shell">
+  <div id="bannerHost"></div>
 
-  <!-- Tab 1 -->
-  <div id="view-hub" class="grid">
-    <div class="panel">
-      <div class="panel-head">
-        <div class="panel-title" data-i18n="clipTitle">Live Shared Clipboard</div>
-        <span class="panel-sub" data-i18n="clipSub">RAM-only · 1.5s sync</span>
-      </div>
-      <div class="actions">
-        <button class="btn sm" onclick="copyText(box.value, this)" data-i18n="copyBtn">Copy</button>
-        <button class="btn sm ghost" onclick="pushNow(this)" data-i18n="syncBtn">Sync Now</button>
-        <button class="btn sm danger" onclick="clearBox()" data-i18n="clearBtn">Clear</button>
-      </div>
-      <textarea id="clip" data-i18n-ph="clipPh" placeholder="Paste text, commands, keys, or logs on any device..."></textarea>
-      <div class="foot">
-        <span id="clipChars">0 chars</span>
-        <span id="clipSyncInfo">Ready</span>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-head">
-        <div class="panel-title" data-i18n="filesTitle">Two-Way File Drop</div>
-        <button class="btn sm ghost" onclick="loadFiles(true)" data-i18n="refreshBtn">Refresh</button>
-      </div>
-      <div class="dropzone" id="dropzone" onclick="fileInput.click()">
-        <div class="dropzone-title" data-i18n="dropTitle">Drop files here or click to upload</div>
-        <div class="dropzone-hint" data-i18n="dropHint">Streamed directly to disk with low RAM usage — supports multi-GB files</div>
-        <input type="file" id="fileInput" multiple style="display:none">
-      </div>
-      <div class="progress-wrap" id="progressWrap">
-        <div class="progress-meta">
-          <span id="progressName">Uploading...</span>
-          <span id="progressStat">0%</span>
+  <section id="view-desk" class="desk" data-m="clip">
+    <!-- Left: Live Clip Stream -->
+    <div class="pane" id="pane-clip">
+      <div class="pane-head">
+        <div class="pane-title">
+          <h2 data-i18n="clipTitle">Live Clipboard</h2>
+          <span class="pane-meta" id="clipMeta">RAM-only</span>
         </div>
-        <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+        <button class="btn quiet sm" id="clearClipsBtn" type="button" data-i18n="clearBtn">Clear</button>
       </div>
-      <div class="file-list" id="fileList">
-        <div class="empty" data-i18n="loading">Loading...</div>
-      </div>
-    </div>
-  </div>
 
-  <!-- Tab 2 -->
-  <div id="view-snippets" class="hidden">
-    <div class="snip-bar">
-      <input type="text" id="snipSearch" class="snip-search" oninput="renderSnippets()" data-i18n-ph="searchPh" placeholder="Filter snippets by tag, title, or content...">
-      <div class="actions" style="margin:0">
-        <button class="btn sm" onclick="openEditor(null)" data-i18n="newSnipBtn">+ New Snippet</button>
-        <button class="btn sm ghost" onclick="exportSnippets()" data-i18n="exportBtn">Export JSON</button>
-        <button class="btn sm ghost" onclick="snipImportInput.click()" data-i18n="importBtn">Import JSON</button>
-        <input type="file" id="snipImportInput" accept=".json,application/json" style="display:none">
+      <div class="composer-wrap">
+        <div class="composer">
+          <textarea id="draft" rows="2" data-i18n-ph="clipPh" placeholder="Paste commands, links, keys, or logs and press Enter to share across devices (paste screenshots to upload)"></textarea>
+          <div class="composer-foot">
+            <span class="composer-hint" id="composerHint"></span>
+            <button class="btn pri sm" id="sendBtn" type="button" disabled>
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>
+              </svg>
+              <span data-i18n="sendBtn">Send</span>
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <div id="snipEditor" class="snip-editor hidden">
-      <div class="editor-row">
-        <input type="text" id="editTag" data-i18n-ph="tagPh" placeholder="Tag (e.g. Setup)">
-        <input type="text" id="editTitle" data-i18n-ph="titlePh" placeholder="Snippet title">
-      </div>
-      <textarea id="editContent" data-i18n-ph="contentPh" placeholder="Command or text content..."></textarea>
-      <div class="actions" style="margin:0">
-        <button class="btn sm" onclick="saveSnippet()" data-i18n="saveBtn">Save</button>
-        <button class="btn sm ghost" onclick="closeEditor()" data-i18n="cancelBtn">Cancel</button>
-      </div>
+      <ol class="list" id="clipList"></ol>
     </div>
 
-    <div id="snipList" class="snip-grid"></div>
+    <!-- Right: File Drop -->
+    <div class="pane" id="pane-files">
+      <div class="pane-head">
+        <div class="pane-title">
+          <h2 data-i18n="filesTitle">File Drop</h2>
+          <span class="pane-meta" id="fileMeta">0 files</span>
+        </div>
+        <button class="btn sm" id="pickFileBtn" type="button">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span data-i18n="uploadBtn">Upload</span>
+        </button>
+        <input type="file" id="fileInput" multiple hidden>
+      </div>
+
+      <div class="dropzone" id="dropzone" role="button" tabindex="0">
+        <div class="drop-ic" aria-hidden="true">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v2.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5"/>
+          </svg>
+        </div>
+        <div class="drop-copy">
+          <b data-i18n="dropTitle">Drop files here or anywhere on the page</b>
+          <span id="dropSub" data-i18n="dropHint">Streamed directly to disk · Auto-renames conflicts</span>
+        </div>
+      </div>
+
+      <ol class="list" id="fileList"></ol>
+    </div>
+  </section>
+
+  <!-- Snippets View -->
+  <section id="view-snippets" hidden>
+    <div class="banner warn" id="persistBanner" hidden>
+      <div class="banner-main">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <div><b data-i18n="memSnipTitle">Snippets are in RAM only</b> <span data-i18n="memSnipSub">Export to back up, or start with --snippets file.json to persist.</span></div>
+      </div>
+      <button class="btn sm" id="exportBannerBtn" type="button" data-i18n="exportBtn">Export</button>
+    </div>
+
+    <div class="lib-bar">
+      <div class="search-wrap">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <input class="field" id="snipSearch" type="text" data-i18n-ph="searchPh" placeholder="Search commands, titles, or tags">
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn" id="importBtn" type="button" data-i18n="importBtn">Import</button>
+        <input type="file" id="snipImportInput" accept=".json,application/json" hidden>
+        <button class="btn" id="exportBtn" type="button" data-i18n="exportBtn">Export</button>
+        <button class="btn pri" id="newSnipBtn" type="button">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          <span data-i18n="newSnipBtn">New Snippet</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="filter-tabs" id="tagTabs"></div>
+    <div class="snip-grid" id="snipGrid"></div>
+  </section>
+</main>
+
+<!-- Pairing & Devices Dialog -->
+<div class="scrim" id="qrDialog" hidden>
+  <div class="dialog" role="dialog" aria-label="QR Connect">
+    <div class="dialog-head">
+      <h3 data-i18n="qrTitle">Scan to Connect</h3>
+      <button class="btn quiet icon sm" data-close type="button" aria-label="Close">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="qr-frame" id="qrFrame">
+      <img id="qrImg" alt="QR Code">
+      <div class="qr-err" id="qrErr" hidden></div>
+    </div>
+    <div class="url-row">
+      <code id="lanUrl">__LAN_URL__</code>
+      <button class="btn sm" id="copyUrlBtn" type="button" data-i18n="copyBtn">Copy</button>
+    </div>
+    <div class="dev-list">
+      <div class="dev-list-title" data-i18n="devicesTitle">LAN Devices</div>
+      <div id="deviceRows"></div>
+    </div>
+    <details class="help">
+      <summary data-i18n="helpTitle">Can't open on phone? Troubleshooting</summary>
+      <ol id="helpList"></ol>
+    </details>
   </div>
 </div>
 
-<!-- QR Modal -->
-<div id="qrModal" class="modal-bg hidden" onclick="if(event.target===this) closeQrModal()">
-  <div class="modal">
-    <h3 data-i18n="qrTitle">Scan to Connect</h3>
-    <p data-i18n="qrSub">Open on any phone, tablet, or computer on the same Wi-Fi — zero installation.</p>
-    <div class="qr-box"><img id="qrImg" alt="QR Code"></div>
-    <div class="url-box" id="lanUrlBox">{html.escape(lan_url)}</div>
-    <div class="actions" style="justify-content:center;margin:0">
-      <button class="btn sm" onclick="copyText(document.getElementById('lanUrlBox').textContent, this)" data-i18n="copyUrlBtn">Copy URL</button>
-      <button class="btn sm ghost" onclick="closeQrModal()" data-i18n="closeBtn">Close</button>
+<!-- Snippet Editor Dialog -->
+<div class="scrim" id="editDialog" hidden>
+  <div class="dialog" role="dialog" aria-label="Snippet Editor">
+    <div class="dialog-head">
+      <h3 id="editHeading">New Snippet</h3>
+      <button class="btn quiet icon sm" data-close type="button" aria-label="Close">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="form-stack">
+      <div class="form-grid">
+        <div>
+          <label class="label" for="fTag" data-i18n="tagLabel">Tag</label>
+          <input class="field" id="fTag" type="text" data-i18n-ph="tagPh" placeholder="e.g. Docker">
+        </div>
+        <div>
+          <label class="label" for="fTitle" data-i18n="titleLabel">Title</label>
+          <input class="field" id="fTitle" type="text" data-i18n-ph="titlePh" placeholder="Short description">
+        </div>
+      </div>
+      <div>
+        <label class="label" for="fBody" data-i18n="contentLabel">Command or content</label>
+        <textarea class="field" id="fBody" data-i18n-ph="contentPh" placeholder="Command or reusable text..."></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+        <button class="btn" data-close type="button" data-i18n="cancelBtn">Cancel</button>
+        <button class="btn pri" id="saveSnipBtn" type="button" data-i18n="saveBtn">Save</button>
+      </div>
     </div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- Global Drag Overlay -->
+<div class="drop-mask" id="dropMask" hidden>
+  <div class="drop-mask-box">
+    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="margin:0 auto;display:block;color:var(--accent)">
+      <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5v2.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2.5"/>
+    </svg>
+    <b data-i18n="dropMaskTitle">Release to upload to File Drop</b>
+    <span data-i18n="dropMaskSub">Multi-file queue · Auto-renames conflicts without overwriting</span>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" type="button" hidden></button></div>
 
 <script>
-const PREFIX = {json.dumps(prefix)};
+"use strict";
+const PREFIX = __PREFIX__;
+const API_STATE = PREFIX + "/api/state";
 const API_CLIP = PREFIX + "/api/clip";
 const API_FILES = PREFIX + "/api/files";
 const API_SNIPS = PREFIX + "/api/snippets";
 const API_QR = PREFIX + "/api/qr.svg";
 
-const I18N = {{
-  en: {{
-    subtitle: "RAM-only live clipboard · Streaming file drop · Reusable snippets",
+const I18N = {
+  en: {
+    navDesk: "Workbench",
+    navClip: "Clipboard",
+    navFiles: "Files",
+    navSnippets: "Snippets",
     qrBtn: "QR Connect",
-    tabHub: "Clipboard & Files",
-    tabSnippets: "Snippets",
-    clipTitle: "Live Shared Clipboard",
-    clipSub: "RAM-only · 1.5s sync",
-    copyBtn: "Copy",
-    syncBtn: "Sync Now",
+    clipTitle: "Live Clipboard",
     clearBtn: "Clear",
-    clipPh: "Paste text, commands, SSH keys, or logs on any device — synced within 1.5s...",
-    filesTitle: "Two-Way File Drop",
-    refreshBtn: "Refresh",
-    dropTitle: "Drop files here or click to upload",
-    dropHint: "Streamed directly to disk with low RAM usage — supports multi-GB files",
-    loading: "Loading...",
-    emptyFiles: "Drop box is empty · Drag or select files above to share across devices",
-    download: "Download",
-    del: "Delete",
-    edit: "Edit",
-    searchPh: "Filter snippets by tag, title, or content...",
-    newSnipBtn: "+ New Snippet",
-    exportBtn: "Export JSON",
-    importBtn: "Import JSON",
-    tagPh: "Tag (e.g. Setup)",
-    titlePh: "Snippet title",
-    contentPh: "Command or text content...",
-    saveBtn: "Save",
-    cancelBtn: "Cancel",
+    clipPh: "Paste commands, links, keys, or logs and press Enter to share across devices (paste screenshots to upload)",
+    sendBtn: "Send",
+    hintEnter: "Enter to send · Shift+Enter for newline",
+    filesTitle: "File Drop",
+    uploadBtn: "Upload",
+    dropTitle: "Drop files here or anywhere on the page",
+    dropHint: "Streamed directly to disk · Auto-renames conflicts",
+    dropLimitPrefix: "Max per file: ",
+    dropMaskTitle: "Release to upload to File Drop",
+    dropMaskSub: "Multi-file queue · Auto-renames conflicts without overwriting",
+    memSnipTitle: "Snippets are in RAM only.",
+    memSnipSub: "Export to back up, or start with --snippets file.json to persist.",
+    searchPh: "Search commands, titles, or tags",
+    importBtn: "Import",
+    exportBtn: "Export",
+    newSnipBtn: "New Snippet",
+    editSnipTitle: "Edit Snippet",
     qrTitle: "Scan to Connect",
-    qrSub: "Open on any phone, tablet, or computer on the same Wi-Fi — zero installation.",
-    copyUrlBtn: "Copy URL",
-    closeBtn: "Close",
-    connected: "Connected",
-    syncing: "Syncing...",
-    timeout: "Timed out (check Wi-Fi/IP)",
-    reconnecting: "Disconnected, retrying...",
-    copied: "Copied",
-    copiedBtn: "Copied ✓",
-    pushedBtn: "Synced ✓",
-    cleared: "Clipboard cleared",
-    emptyClip: "Empty",
-    chars: "chars",
-    confirmDelFile: "Delete this file from LanDesk?",
-    confirmDelSnip: "Delete this snippet?",
-    emptySnips: "No matching snippets. Click '+ New Snippet' to create one.",
+    copyBtn: "Copy",
+    copiedBtn: "Copied",
+    downloadBtn: "Download",
+    cancelBtn: "Cancel",
+    saveBtn: "Save",
+    allTag: "All",
+    tagLabel: "Tag",
+    titleLabel: "Title",
+    contentLabel: "Command or content",
+    tagPh: "e.g. Docker",
+    titlePh: "Short description",
+    contentPh: "Command or reusable text...",
+    devicesTitle: "LAN Devices",
+    helpTitle: "Can't open on phone? Troubleshooting",
+    helpSteps: [
+      "Ensure phone and host are on the same Wi-Fi (guest Wi-Fi often enables AP isolation).",
+      "If a VPN/TUN proxy is active, override the IP with: landesk --lan-ip <your-wifi-ip>",
+      "On Windows, allow Python on Private networks in the Firewall prompt.",
+      "On WSL2, default NAT is unreachable from phones; use mirrored networking or run on Windows."
+    ],
+    connectedOne: "Connected · Local only",
+    connectedMany: "Connected · {n} devices",
+    reconnecting: "Reconnecting...",
+    expired: "Session expired",
+    expiredBannerTitle: "LanDesk restarted and rotated its access token.",
+    expiredBannerSub: "Scan the new QR code in your terminal to reconnect (use --token to keep a fixed URL).",
+    reconnectBannerTitle: "Connection interrupted.",
+    reconnectBannerSub: "Retrying automatically. Your local content will not be overwritten.",
+    reconnectPendingSub: "{n} pending item(s) saved locally and will auto-send when back online.",
+    ramMeta: "RAM-only · {n} items",
+    filesMeta: "{n} files · {s}",
+    emptyClips: "No clipboard items yet. Paste text above to share with other devices.",
+    emptyFiles: "Drop box is empty. Drag files or paste screenshots to share across devices.",
+    emptySnips: "No matching snippets.",
+    justNow: "just now",
+    secAgo: "{n}s ago",
+    minAgo: "{n}m ago",
+    hrAgo: "{n}h ago",
+    pendingTag: "Pending",
+    renamedTag: "Auto-renamed",
+    queuedTag: "Queued...",
+    expandMore: "Show all ({n} chars)",
+    collapse: "Show less",
+    online: "Online",
+    idle: "Idle",
+    hostTag: "Host",
+    undo: "Undo",
+    removedClip: "Clip removed",
+    clearedClips: "Clipboard cleared",
+    restoredClip: "Restored",
+    copyManual: "Auto-copy blocked over HTTP. Text selected — press Cmd/Ctrl+C.",
+    emptyVal: "Nothing to copy",
     uploaded: "Uploaded: ",
+    uploadedRenamed: "Uploaded (renamed): ",
+    uploadCanceled: "Upload canceled",
+    uploadTooLarge: "Exceeds max file size: ",
+    clipTooLarge: "Text exceeds 2 MB clipboard limit",
+    confirmDelFile: "Delete this file from LanDesk?",
     deleted: "Deleted: ",
+    deleteFailed: "Delete failed",
+    confirmDelSnip: "Delete snippet: ",
+    discardConfirm: "Discard unsaved changes?",
+    titleRequired: "Please enter a title",
     saved: "Snippet saved",
+    saveFailed: "Failed to save snippet",
     imported: "Imported snippets: ",
-  }},
-  zh: {{
-    subtitle: "剪贴板纯内存实时同步 · 流式大文件互传 · 可自定义常用片段板",
+    importFailed: "Import failed: ",
+    qrTooLong: "LAN URL is too long for QR (max 134 bytes). Copy the link below instead.",
+    thisDevice: "This device",
+    deviceFallback: "Device",
+    reloadBtn: "Reload"
+  },
+  zh: {
+    navDesk: "工作台",
+    navClip: "剪贴流",
+    navFiles: "文件",
+    navSnippets: "片段库",
     qrBtn: "扫码连接",
-    tabHub: "剪贴板 & 文件互传",
-    tabSnippets: "常用片段板",
-    clipTitle: "双向实时剪贴板",
-    clipSub: "仅驻留内存 · 1.5s 同步",
-    copyBtn: "一键复制",
-    syncBtn: "立即同步",
+    clipTitle: "实时剪贴流",
     clearBtn: "清空",
-    clipPh: "在任意设备粘贴文本、命令、SSH 公钥或日志，另一端 1.5 秒内自动同步...",
-    filesTitle: "双向文件互传箱",
-    refreshBtn: "刷新列表",
-    dropTitle: "拖拽文件到这里，或点击选择上传",
-    dropHint: "流式直写磁盘不吃内存，支持数 GB 安装包与压缩包（传完建议及时删除）",
-    loading: "加载中...",
-    emptyFiles: "中转箱为空 · 拖拽或点击上方区域上传文件，其他设备 3 秒内自动看到",
-    download: "下载",
-    del: "删除",
-    edit: "编辑",
-    searchPh: "按标签、标题或内容筛选片段...",
-    newSnipBtn: "+ 新建片段",
-    exportBtn: "导出 JSON",
-    importBtn: "导入 JSON",
-    tagPh: "标签（如 Setup）",
-    titlePh: "片段标题",
-    contentPh: "命令或常用文本内容...",
-    saveBtn: "保存",
+    clipPh: "输入或粘贴命令、链接、日志，按 Enter 投递到所有设备（支持直接粘贴截图上传）",
+    sendBtn: "发送",
+    hintEnter: "Enter 发送 · Shift+Enter 换行 · 输入法组字不误发",
+    filesTitle: "文件互传箱",
+    uploadBtn: "上传文件",
+    dropTitle: "拖入文件到此处或页面任意位置",
+    dropHint: "1 MiB 分块直写磁盘 · 同名自动重命名",
+    dropLimitPrefix: "单文件上限：",
+    dropMaskTitle: "松手立即上传到文件互传箱",
+    dropMaskSub: "支持多文件队列 · 同名自动重命名不覆盖",
+    memSnipTitle: "当前片段仅保存在内存中。",
+    memSnipSub: "停止服务后会清空，可先导出备份，或用 --snippets file.json 启动自动持久化。",
+    searchPh: "搜索命令、标题或标签",
+    importBtn: "导入",
+    exportBtn: "导出",
+    newSnipBtn: "新建片段",
+    editSnipTitle: "编辑片段",
+    qrTitle: "扫码连接 LanDesk",
+    copyBtn: "复制",
+    copiedBtn: "已复制",
+    downloadBtn: "下载",
     cancelBtn: "取消",
-    qrTitle: "扫码秒连 LanDesk",
-    qrSub: "同一局域网下的手机、平板或电脑扫码即用，接收端零安装。",
-    copyUrlBtn: "复制链接",
-    closeBtn: "关闭",
-    connected: "已连接",
-    syncing: "同步中...",
-    timeout: "连接超时（如切换了 WiFi 请换新 IP）",
+    saveBtn: "保存",
+    allTag: "全部",
+    tagLabel: "标签",
+    titleLabel: "标题",
+    contentLabel: "命令或文本内容",
+    tagPh: "如 Docker",
+    titlePh: "简短描述用途",
+    contentPh: "输入常用命令或配置片段...",
+    devicesTitle: "局域网设备",
+    helpTitle: "手机扫完打不开？查看排查",
+    helpSteps: [
+      "确认手机与主机连在同一 Wi-Fi，且路由器未开启 AP 隔离。",
+      "若开启 VPN/代理 TUN 模式导致 IP 识别有误，可用 landesk --lan-ip <局域网IP> 指定。",
+      "Windows 首次启动请在防火墙弹窗勾选允许专用网络访问。",
+      "WSL2 默认 NAT 手机不可直达，建议改用 mirrored 网络或在 Windows 侧运行。"
+    ],
+    connectedOne: "已连接 · 仅本机",
+    connectedMany: "已连接 · {n} 台设备",
     reconnecting: "连接中断，重试中...",
-    copied: "已复制到剪贴板",
-    copiedBtn: "已复制 ✓",
-    pushedBtn: "已同步 ✓",
-    cleared: "剪贴板已清空",
-    emptyClip: "剪贴板为空",
-    chars: "字符",
-    confirmDelFile: "确定从中转箱删除该文件？",
-    confirmDelSnip: "确定删除这条片段？",
-    emptySnips: "暂无匹配片段，点右上角「+ 新建片段」添加。",
+    expired: "会话已失效",
+    expiredBannerTitle: "LanDesk 服务已重启，访问 Token 已更新。",
+    expiredBannerSub: "请重新扫描主机终端里的二维码（如需固定地址，启动时传 --token）。",
+    reconnectBannerTitle: "与主机连接暂时中断。",
+    reconnectBannerSub: "正在自动重连，当前页面内容不会被覆盖。",
+    reconnectPendingSub: "{n} 条内容已暂存在本机，恢复连接后自动补发。",
+    ramMeta: "仅驻留内存 · {n} 条",
+    filesMeta: "{n} 个文件 · {s}",
+    emptyClips: "暂无剪贴记录，在上方输入或粘贴即可同步给其他设备。",
+    emptyFiles: "文件箱为空，拖拽文件或直接粘贴截图即可跨设备传输。",
+    emptySnips: "没有匹配的常用片段。",
+    justNow: "刚刚",
+    secAgo: "{n} 秒前",
+    minAgo: "{n} 分钟前",
+    hrAgo: "{n} 小时前",
+    pendingTag: "待发送",
+    renamedTag: "同名已重命名",
+    queuedTag: "等待上传...",
+    expandMore: "展开全文（{n} 字符）",
+    collapse: "收起",
+    online: "在线",
+    idle: "空闲",
+    hostTag: "主机",
+    undo: "撤销",
+    removedClip: "已删除该条剪贴",
+    clearedClips: "剪贴流已清空",
+    restoredClip: "已恢复",
+    copyManual: "浏览器限制自动复制（非 HTTPS），已为你选中全文，请按 Cmd/Ctrl+C。",
+    emptyVal: "内容为空",
     uploaded: "已上传：",
+    uploadedRenamed: "已上传（同名重命名）：",
+    uploadCanceled: "已取消上传",
+    uploadTooLarge: "超出单文件上传限制：",
+    clipTooLarge: "文本超出 2 MB 剪贴板限制",
+    confirmDelFile: "确定从中转箱删除该文件？",
     deleted: "已删除：",
+    deleteFailed: "删除失败",
+    confirmDelSnip: "确定删除片段：",
+    discardConfirm: "放弃尚未保存的修改？",
+    titleRequired: "请填写片段标题",
     saved: "片段已保存",
+    saveFailed: "保存失败",
     imported: "已导入片段数：",
-  }},
-}};
+    importFailed: "导入失败：",
+    qrTooLong: "当前访问地址超过二维码长度上限（134 字节），请直接复制下方链接。",
+    thisDevice: "本机",
+    deviceFallback: "设备",
+    reloadBtn: "刷新页面"
+  }
+};
 
-let lang = localStorage.getItem("landesk_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
-const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+};
+const svg = (paths) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("fill", "none");
+  s.setAttribute("stroke", "currentColor"); s.setAttribute("stroke-width", "1.8");
+  s.setAttribute("stroke-linecap", "round"); s.setAttribute("stroke-linejoin", "round");
+  s.setAttribute("class", "ic"); s.innerHTML = paths; return s;
+};
+const IC = {
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  check: '<polyline points="20 6 9 17 4 12"/>',
+  dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  img: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  pkg: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/>',
+  moon: '<path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>'
+};
 
-function applyI18n() {{
-  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-  document.getElementById("langBtn").textContent = lang === "zh" ? "EN" : "中文";
-  document.querySelectorAll("[data-i18n]").forEach((el) => {{ el.textContent = t(el.dataset.i18n); }});
-  document.querySelectorAll("[data-i18n-ph]").forEach((el) => {{ el.placeholder = t(el.dataset.i18nPh); }});
-  updateCharCount();
-  lastFileSig = "";
-  loadFiles(false);
-  renderSnippets();
-}}
-function toggleLang() {{
-  lang = lang === "zh" ? "en" : "zh";
-  localStorage.setItem("landesk_lang", lang);
-  applyI18n();
-}}
+const isCoarse = matchMedia("(pointer: coarse)").matches;
+function safeStoreGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function safeStoreSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
 
-const box = document.getElementById("clip");
-const statusText = document.getElementById("statusText");
-const netDot = document.getElementById("netDot");
-const clipChars = document.getElementById("clipChars");
-const clipSyncInfo = document.getElementById("clipSyncInfo");
-const fileListEl = document.getElementById("fileList");
-const fileCountEl = document.getElementById("fileCount");
-const snipCountEl = document.getElementById("snipCount");
-const snipListEl = document.getElementById("snipList");
-const dropzone = document.getElementById("dropzone");
-const fileInput = document.getElementById("fileInput");
-const snipImportInput = document.getElementById("snipImportInput");
-const progressWrap = document.getElementById("progressWrap");
-const progressName = document.getElementById("progressName");
-const progressStat = document.getElementById("progressStat");
-const barFill = document.getElementById("barFill");
-const toastEl = document.getElementById("toast");
+let clientId = safeStoreGet("landesk_cid");
+if (!clientId || !/^[A-Za-z0-9_-]{4,32}$/.test(clientId)) {
+  clientId = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  safeStoreSet("landesk_cid", clientId);
+}
 
-let lastClipSeq = -1;
-let lastSnipSeq = -1;
-let snippetsCache = [];
-let editingId = null;
-let isDirty = false;
-let debounceTimer = null;
-let toastTimer = null;
-let lastFileSig = "";
+let lang = safeStoreGet("landesk_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+const t = (k, vars) => {
+  let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+  if (vars && typeof s === "string") {
+    Object.keys(vars).forEach((vk) => { s = s.replace("{" + vk + "}", String(vars[vk])); });
+  }
+  return s;
+};
 
-function toast(msg) {{
-  toastEl.textContent = msg;
-  toastEl.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
-}}
+let theme = safeStoreGet("landesk_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+function applyTheme(next) {
+  theme = next;
+  document.documentElement.dataset.theme = next;
+  $("#themeIc").innerHTML = next === "dark" ? IC.sun : IC.moon;
+  safeStoreSet("landesk_theme", next);
+}
 
-function switchTab(name) {{
-  document.getElementById("tab-hub").classList.toggle("active", name === "hub");
-  document.getElementById("tab-snippets").classList.toggle("active", name === "snippets");
-  document.getElementById("view-hub").classList.toggle("hidden", name !== "hub");
-  document.getElementById("view-snippets").classList.toggle("hidden", name !== "snippets");
-}}
-
-function setNet(state, text) {{
-  netDot.className = "dot" + (state === "warn" ? " warn" : state === "err" ? " err" : "");
-  statusText.textContent = text;
-}}
-
-function fmtSize(n) {{
+function fmtSize(n) {
   let v = Number(n) || 0;
-  for (const u of ["B", "KB", "MB", "GB"]) {{
+  for (const u of ["B", "KB", "MB", "GB"]) {
     if (v < 1024) return (u === "B" ? v : v.toFixed(1)) + " " + u;
     v /= 1024;
-  }}
+  }
   return v.toFixed(2) + " TB";
-}}
+}
+function fmtAgo(unixSec) {
+  if (!unixSec) return "";
+  const s = Math.max(0, Math.round(Date.now() / 1000 - unixSec));
+  if (s < 10) return t("justNow");
+  if (s < 60) return t("secAgo", { n: s });
+  if (s < 3600) return t("minAgo", { n: Math.floor(s / 60) });
+  return t("hrAgo", { n: Math.floor(s / 3600) });
+}
+function fileGlyph(name) {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (["png", "jpg", "jpeg", "heic", "webp", "gif", "svg", "bmp"].includes(ext)) return IC.img;
+  if (["zip", "tar", "gz", "tgz", "dmg", "exe", "pkg", "iso", "7z", "rar", "xz"].includes(ext)) return IC.pkg;
+  return IC.file;
+}
 
-function escapeHtml(s) {{
-  return String(s).replace(/[&<>"']/g, (c) => ({{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}}[c]));
-}}
+// Runtime state
+let netState = "ok"; // ok | reconnecting | expired
+let sessionId = null;
+let lastClipSeq = -1;
+let lastSnipSeq = -1;
+let maxUploadBytes = null;
+let maxClipboardBytes = 2 * 1024 * 1024;
+let snippetsPersisted = true;
+let serverClips = [];
+let pendingClips = [];
+let expandedClips = new Set();
+let filesCache = [];
+let uploadQueue = [];
+let activeUpload = null;
+let snippetsCache = [];
+let devicesCache = [];
+let activeTag = "";
+let editingId = null;
+let editSnapshot = "";
+let isPolling = false;
+let isFlushingClips = false;
+let currentView = "desk";
 
-function flashOk(btn, label) {{
-  if (!btn) return;
-  const orig = btn.textContent;
-  btn.textContent = label || t("copiedBtn");
-  btn.classList.add("ok");
-  setTimeout(() => {{ btn.textContent = orig; btn.classList.remove("ok"); }}, 1400);
-}}
-
-function copyText(text, btn) {{
-  if (navigator.clipboard && window.isSecureContext) {{
-    navigator.clipboard.writeText(text)
-      .then(() => {{ flashOk(btn); toast(t("copied")); }})
-      .catch(() => fallbackCopy(text, btn));
-  }} else {{
-    fallbackCopy(text, btn);
-  }}
-}}
-
-function fallbackCopy(text, btn) {{
-  const ta = document.createElement("textarea");
-  ta.value = text;
-  ta.style.position = "fixed";
-  ta.style.top = "-9999px";
-  ta.style.left = "-9999px";
-  document.body.appendChild(ta);
-  ta.focus();
-  ta.select();
-  try {{
-    document.execCommand("copy");
-    flashOk(btn);
-    toast(t("copied"));
-  }} catch (e) {{
-    toast("Ctrl+C / Cmd+C");
-  }}
-  document.body.removeChild(ta);
-}}
-
-async function fetchWithTimeout(url, opts, ms) {{
+async function apiFetch(url, opts, timeoutMs) {
   const ctrl = new AbortController();
-  const id = setTimeout(() => ctrl.abort(), ms || 5000);
-  try {{
-    return await fetch(url, Object.assign({{}}, opts || {{}}, {{ signal: ctrl.signal }}));
-  }} finally {{
-    clearTimeout(id);
-  }}
-}}
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs || 5000);
+  const headers = Object.assign({ "X-LanDesk-Client": clientId }, (opts && opts.headers) || {});
+  try {
+    return await fetch(url, Object.assign({}, opts || {}, { headers, signal: ctrl.signal }));
+  } finally {
+    clearTimeout(tid);
+  }
+}
 
-// ---- QR Modal ----
-function openQrModal() {{
-  document.getElementById("qrImg").src = API_QR + "?t=" + Date.now();
-  document.getElementById("qrModal").classList.remove("hidden");
-}}
-function closeQrModal() {{
-  document.getElementById("qrModal").classList.add("hidden");
-}}
+// Toast with optional Undo
+let toastTimer = null;
+function toast(msg, undoFn) {
+  $("#toastMsg").textContent = msg;
+  const u = $("#toastUndo");
+  u.textContent = t("undo");
+  u.hidden = !undoFn;
+  u.onclick = undoFn ? () => { undoFn(); $("#toast").classList.remove("show"); } : null;
+  $("#toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("#toast").classList.remove("show"), undoFn ? 5000 : 2400);
+}
 
-// ---- Clipboard ----
-function updateCharCount() {{
-  clipChars.textContent = box.value.length + " " + t("chars");
-}}
+// Honest copy
+function copyText(text, btn, fallbackNode) {
+  if (!text) { toast(t("emptyVal")); return; }
+  if (navigator.clipboard && window.isSecureContext) {
+    navigator.clipboard.writeText(text).then(() => flashCopied(btn), () => fallbackCopy(text, btn, fallbackNode));
+  } else {
+    fallbackCopy(text, btn, fallbackNode);
+  }
+}
+function fallbackCopy(text, btn, fallbackNode) {
+  const ta = el("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px;pointer-events:none";
+  document.body.append(ta);
+  ta.focus();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+  ta.remove();
+  if (ok) {
+    flashCopied(btn);
+  } else {
+    if (fallbackNode) {
+      const range = document.createRange();
+      range.selectNodeContents(fallbackNode);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    toast(t("copyManual"));
+  }
+}
+function flashCopied(btn) {
+  if (!btn || btn.dataset.busy) return;
+  btn.dataset.busy = "1";
+  const origHtml = btn.innerHTML;
+  btn.classList.add("ok");
+  btn.replaceChildren(svg(IC.check), el("span", null, t("copiedBtn")));
+  setTimeout(() => {
+    btn.classList.remove("ok");
+    btn.innerHTML = origHtml;
+    delete btn.dataset.busy;
+  }, 1300);
+}
 
-async function pushContent(text) {{
-  try {{
-    const res = await fetchWithTimeout(API_CLIP, {{
-      method: "POST",
-      headers: {{ "Content-Type": "application/json" }},
-      body: JSON.stringify({{ text }})
-    }}, 5000);
-    const data = await res.json();
-    lastClipSeq = data.seq;
-    isDirty = false;
-    setNet("ok", t("connected"));
-    clipSyncInfo.textContent = new Date().toLocaleTimeString();
-  }} catch (e) {{
-    isDirty = false;
-    setNet("err", t("timeout"));
-  }}
-}}
+// Render Status & Banners
+function renderStatus() {
+  const btn = $("#connBtn"), txt = $("#connText"), host = $("#bannerHost");
+  btn.className = "conn-btn" + (netState === "reconnecting" ? " warn" : netState === "expired" ? " err" : "");
+  const onlineCount = devicesCache.filter((d) => d.online).length;
+  if (netState === "ok") {
+    txt.textContent = onlineCount > 1 ? t("connectedMany", { n: onlineCount }) : t("connectedOne");
+  } else if (netState === "reconnecting") {
+    txt.textContent = t("reconnecting");
+  } else {
+    txt.textContent = t("expired");
+  }
 
-function pushNow(btn) {{
-  clearTimeout(debounceTimer);
-  pushContent(box.value).then(() => {{ flashOk(btn, t("pushedBtn")); }});
-}}
+  host.replaceChildren();
+  if (netState === "expired") {
+    const b = el("div", "banner err");
+    const m = el("div", "banner-main");
+    const wrap = el("div");
+    wrap.append(el("b", null, t("expiredBannerTitle")), document.createTextNode(" "), el("span", null, t("expiredBannerSub")));
+    m.append(wrap);
+    const reload = el("button", "btn sm", t("reloadBtn"));
+    reload.type = "button";
+    reload.onclick = () => location.reload();
+    b.append(m, reload);
+    host.append(b);
+  } else if (netState === "reconnecting") {
+    const b = el("div", "banner warn");
+    const m = el("div", "banner-main");
+    const wrap = el("div");
+    const sub = pendingClips.length
+      ? t("reconnectPendingSub", { n: pendingClips.length })
+      : t("reconnectBannerSub");
+    wrap.append(el("b", null, t("reconnectBannerTitle")), document.createTextNode(" "), el("span", null, sub));
+    m.append(wrap);
+    b.append(m);
+    host.append(b);
+  }
 
-function clearBox() {{
-  box.value = "";
-  updateCharCount();
-  pushContent("").then(() => toast(t("cleared")));
-}}
+  $("#draft").disabled = netState === "expired";
+  updateSendBtn();
+}
 
-box.addEventListener("input", () => {{
-  isDirty = true;
-  updateCharCount();
-  setNet("warn", t("syncing"));
-  clearTimeout(debounceTimer);
-  debounceTimer = setTimeout(() => pushContent(box.value), 300);
-}});
-
-async function pollClipboard() {{
-  if (isDirty) return;
-  try {{
-    const res = await fetchWithTimeout(API_CLIP + "?t=" + Date.now(), {{}}, 4000);
-    const data = await res.json();
-    setNet("ok", t("connected"));
-    if (data.seq !== lastClipSeq) {{
-      lastClipSeq = data.seq;
-      if (box.value !== data.text) {{
-        box.value = data.text;
-        updateCharCount();
-      }}
-      clipSyncInfo.textContent = data.updated_at ? new Date(data.updated_at * 1000).toLocaleTimeString() : t("emptyClip");
-    }}
-  }} catch (e) {{
-    setNet("err", t("reconnecting"));
-  }}
-}}
-
-// ---- Files ----
-async function loadFiles(showToast) {{
-  try {{
-    const res = await fetchWithTimeout(API_FILES + "?t=" + Date.now(), {{}}, 4000);
-    const data = await res.json();
-    const files = data.files || [];
-    const sig = JSON.stringify(files) + lang;
-    if (sig === lastFileSig && !showToast) return;
-    lastFileSig = sig;
-    fileCountEl.textContent = String(files.length);
-    if (!files.length) {{
-      fileListEl.innerHTML = `<div class="empty">${{escapeHtml(t("emptyFiles"))}}</div>`;
-    }} else {{
-      fileListEl.innerHTML = files.map((f) => {{
-        const enc = encodeURIComponent(f.name);
-        return `
-          <div class="file-row">
-            <div class="file-info">
-              <div class="file-name" title="${{escapeHtml(f.name)}}">${{escapeHtml(f.name)}}</div>
-              <div class="file-meta">${{fmtSize(f.size)}} · ${{escapeHtml(f.mtime_str)}}</div>
-            </div>
-            <div class="file-ops">
-              <a class="btn sm" href="${{API_FILES}}/${{enc}}">${{escapeHtml(t("download"))}}</a>
-              <button class="btn sm danger" onclick="deleteFile('${{enc}}', '${{escapeHtml(f.name).replace(/'/g, "\\\\'")}}')">${{escapeHtml(t("del"))}}</button>
-            </div>
-          </div>`;
-      }}).join("");
-    }}
-    if (showToast) toast(t("refreshBtn"));
-  }} catch (e) {{}}
-}}
-
-function uploadOne(file) {{
-  return new Promise((resolve, reject) => {{
-    const xhr = new XMLHttpRequest();
-    const startTs = Date.now();
-    progressWrap.style.display = "block";
-    progressName.textContent = file.name;
-    progressStat.textContent = "0%";
-    barFill.style.width = "0%";
-    xhr.open("PUT", API_FILES + "/" + encodeURIComponent(file.name), true);
-    xhr.upload.onprogress = (ev) => {{
-      if (ev.lengthComputable && ev.total > 0) {{
-        const pct = Math.round((ev.loaded / ev.total) * 100);
-        const elapsed = Math.max((Date.now() - startTs) / 1000, 0.1);
-        barFill.style.width = pct + "%";
-        progressStat.textContent = `${{pct}}% · ${{fmtSize(ev.loaded / elapsed)}}/s`;
-      }}
-    }};
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300) ? resolve() : reject(new Error("HTTP " + xhr.status));
-    xhr.onerror = () => reject(new Error("Network error"));
-    xhr.send(file);
-  }});
-}}
-
-async function handleFiles(fileList) {{
-  const arr = Array.from(fileList || []);
-  for (const f of arr) {{
-    try {{
-      await uploadOne(f);
-      toast(t("uploaded") + f.name);
-      await loadFiles(false);
-    }} catch (e) {{
-      toast(f.name + ": " + e.message);
-    }}
-  }}
-  setTimeout(() => {{ progressWrap.style.display = "none"; }}, 1000);
-}}
-
-async function deleteFile(enc, displayName) {{
-  if (!confirm(t("confirmDelFile") + "\\n" + displayName)) return;
-  const res = await fetchWithTimeout(API_FILES + "/" + enc, {{ method: "DELETE" }}, 5000);
-  if (res.ok) {{
-    toast(t("deleted") + displayName);
-    await loadFiles(false);
-  }}
-}}
-
-fileInput.addEventListener("change", () => {{ handleFiles(fileInput.files); fileInput.value = ""; }});
-dropzone.addEventListener("dragover", (e) => {{ e.preventDefault(); dropzone.classList.add("dragover"); }});
-dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-dropzone.addEventListener("drop", (e) => {{ e.preventDefault(); dropzone.classList.remove("dragover"); handleFiles(e.dataTransfer.files); }});
-
-// ---- Snippets ----
-async function loadSnippets() {{
-  try {{
-    const res = await fetchWithTimeout(API_SNIPS + "?t=" + Date.now(), {{}}, 4000);
-    const data = await res.json();
-    if (data.seq !== lastSnipSeq) {{
-      lastSnipSeq = data.seq;
-      snippetsCache = data.snippets || [];
-      snipCountEl.textContent = String(snippetsCache.length);
-      renderSnippets();
-    }}
-  }} catch (e) {{}}
-}}
-
-function renderSnippets() {{
-  const q = (document.getElementById("snipSearch").value || "").trim().toLowerCase();
-  const filtered = snippetsCache.filter((s) => !q || (s.tag + " " + s.title + " " + s.content).toLowerCase().includes(q));
-  if (!filtered.length) {{
-    snipListEl.innerHTML = `<div class="empty">${{escapeHtml(t("emptySnips"))}}</div>`;
+// Render Clip Stream
+function renderClips() {
+  const combined = [
+    ...pendingClips.map((p) => ({ id: p.id, text: p.text, device: t("thisDevice"), created_at: p.created_at, pending: true })),
+    ...serverClips.map((c) => ({ id: c.id, text: c.text, device: c.device || t("deviceFallback"), created_at: c.created_at, pending: false }))
+  ];
+  $("#clipMeta").textContent = t("ramMeta", { n: combined.length });
+  const list = $("#clipList");
+  if (!combined.length) {
+    list.replaceChildren(el("li", "empty", t("emptyClips")));
     return;
-  }}
-  snipListEl.innerHTML = filtered.map((s) => `
-    <div class="snip-card">
-      <div class="snip-head">
-        <div class="snip-meta">
-          <span class="badge">${{escapeHtml(s.tag)}}</span>
-          <span class="snip-title">${{escapeHtml(s.title)}}</span>
-        </div>
-        <div class="file-ops">
-          <button class="btn sm" onclick="copySnippet('${{escapeHtml(s.id)}}', this)">${{escapeHtml(t("copyBtn"))}}</button>
-          <button class="btn sm ghost" onclick="openEditor('${{escapeHtml(s.id)}}')">${{escapeHtml(t("edit"))}}</button>
-          <button class="btn sm danger" onclick="deleteSnippet('${{escapeHtml(s.id)}}')">${{escapeHtml(t("del"))}}</button>
-        </div>
-      </div>
-      <pre>${{escapeHtml(s.content)}}</pre>
-    </div>
-  `).join("");
-}}
+  }
+  list.replaceChildren(...combined.map((c) => {
+    const li = el("li", "clip-row");
+    li.dataset.id = c.id;
+    li.dataset.pending = c.pending ? "1" : "0";
+    const head = el("div", "item-head");
+    const meta = el("div", "item-meta");
+    meta.append(el("span", "item-from", c.device));
+    const agoStr = fmtAgo(c.created_at);
+    if (agoStr) meta.append(el("span", null, "·"), el("span", null, agoStr));
+    if (c.pending) meta.append(el("span", "item-state", "· " + t("pendingTag")));
 
-function copySnippet(id, btn) {{
+    const ops = el("div", "item-ops");
+    const copyBtn = el("button", "btn sm"); copyBtn.type = "button"; copyBtn.dataset.act = "copy";
+    copyBtn.append(svg(IC.copy), el("span", null, t("copyBtn")));
+    const delBtn = el("button", "btn sm quiet icon danger"); delBtn.type = "button"; delBtn.dataset.act = "del";
+    delBtn.append(svg(IC.x));
+    ops.append(copyBtn, delBtn);
+    head.append(meta, ops);
+
+    const pre = el("pre", "code-block", c.text);
+    const isLong = c.text.split("\n").length > 5 || c.text.length > 280;
+    const isExp = expandedClips.has(c.id);
+    if (isLong && !isExp) pre.classList.add("clamp");
+    li.append(head, pre);
+    if (isLong) {
+      const expBtn = el("button", "expand-link", isExp ? t("collapse") : t("expandMore", { n: c.text.length }));
+      expBtn.type = "button"; expBtn.dataset.act = "expand";
+      li.append(expBtn);
+    }
+    return li;
+  }));
+}
+
+$("#clipList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const row = b.closest("[data-id]");
+  const id = row.dataset.id;
+  const isPending = row.dataset.pending === "1";
+  const item = isPending ? pendingClips.find((c) => c.id === id) : serverClips.find((c) => c.id === id);
+  if (!item) return;
+
+  if (b.dataset.act === "copy") {
+    copyText(item.text, b, row.querySelector("pre"));
+  } else if (b.dataset.act === "expand") {
+    if (expandedClips.has(id)) expandedClips.delete(id); else expandedClips.add(id);
+    renderClips();
+  } else if (b.dataset.act === "del") {
+    const savedText = item.text;
+    if (isPending) {
+      pendingClips = pendingClips.filter((c) => c.id !== id);
+      renderClips(); renderStatus();
+      toast(t("removedClip"));
+      return;
+    }
+    try {
+      const res = await apiFetch(API_CLIP + "/" + encodeURIComponent(id), { method: "DELETE" }, 5000);
+      if (res.status === 404) {
+        serverClips = serverClips.filter((c) => c.id !== id);
+        renderClips();
+        return;
+      }
+      if (!res.ok) { toast(t("deleteFailed")); return; }
+      const data = await res.json();
+      lastClipSeq = data.seq;
+      serverClips = serverClips.filter((c) => c.id !== id);
+      renderClips();
+      toast(t("removedClip"), () => {
+        sendClipText(savedText).then(() => toast(t("restoredClip")));
+      });
+    } catch (_) {
+      toast(t("deleteFailed"));
+    }
+  }
+});
+
+$("#clearClipsBtn").addEventListener("click", async () => {
+  if (!serverClips.length && !pendingClips.length) return;
+  const backup = serverClips.length ? serverClips[0].text : null;
+  pendingClips = [];
+  try {
+    const res = await apiFetch(API_CLIP, { method: "DELETE" }, 5000);
+    if (res.ok) {
+      const data = await res.json();
+      lastClipSeq = data.seq;
+      serverClips = [];
+      renderClips(); renderStatus();
+      toast(t("clearedClips"), backup ? () => sendClipText(backup) : null);
+    }
+  } catch (_) {
+    toast(t("reconnecting"));
+  }
+});
+
+// Composer & Pending Flush
+const draft = $("#draft");
+function updateSendBtn() { $("#sendBtn").disabled = !draft.value.trim() || netState === "expired"; }
+function resizeDraft() { draft.style.height = "auto"; draft.style.height = Math.min(draft.scrollHeight, 200) + "px"; }
+
+draft.addEventListener("input", () => { resizeDraft(); updateSendBtn(); });
+draft.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !isCoarse) {
+    e.preventDefault();
+    submitDraft();
+  }
+});
+draft.addEventListener("paste", (e) => {
+  const fl = e.clipboardData && e.clipboardData.files;
+  if (fl && fl.length) {
+    e.preventDefault();
+    const stamped = Array.from(fl).map((f) => {
+      if (!f.name || f.name === "image.png") {
+        const d = new Date();
+        const pad = (x) => String(x).padStart(2, "0");
+        const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        return new File([f], `screenshot-${ts}.png`, { type: f.type || "image/png" });
+      }
+      return f;
+    });
+    enqueueFiles(stamped);
+  }
+});
+$("#sendBtn").addEventListener("click", submitDraft);
+
+function submitDraft() {
+  const text = draft.value;
+  if (!text.trim() || netState === "expired") return;
+  if (new Blob([text]).size > maxClipboardBytes) {
+    toast(t("clipTooLarge"));
+    return;
+  }
+  draft.value = ""; resizeDraft(); updateSendBtn();
+  sendClipText(text);
+}
+
+async function sendClipText(text) {
+  const pid = "p-" + Math.random().toString(36).slice(2, 10);
+  pendingClips.unshift({ id: pid, text, created_at: Math.floor(Date.now() / 1000) });
+  renderClips(); renderStatus();
+  await flushPendingClips();
+}
+
+async function flushPendingClips() {
+  if (isFlushingClips || !pendingClips.length || netState === "expired") return;
+  isFlushingClips = true;
+  try {
+    while (pendingClips.length) {
+      const next = pendingClips[pendingClips.length - 1];
+      const res = await apiFetch(API_CLIP, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: next.text })
+      }, 6000);
+      if (res.status === 404) {
+        netState = "expired";
+        renderStatus();
+        break;
+      }
+      if (res.status === 413) {
+        pendingClips.pop();
+        if (!draft.value) { draft.value = next.text; resizeDraft(); }
+        toast(t("clipTooLarge"));
+        renderClips(); renderStatus();
+        continue;
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      pendingClips.pop();
+      sessionId = data.session_id || sessionId;
+      lastClipSeq = data.seq;
+      if (Array.isArray(data.items)) serverClips = data.items;
+      netState = "ok";
+      renderClips(); renderStatus();
+    }
+  } catch (_) {
+    if (netState !== "expired") {
+      netState = "reconnecting";
+      renderStatus();
+    }
+  } finally {
+    isFlushingClips = false;
+  }
+}
+
+// Files & Serial Upload Queue
+function cleanClientFilename(name) {
+  let out = String(name || "file").replace(/[<>:"|?*\x00-\x1f\x7f\\/]+/g, "_").replace(/^\.+|\.+$/g, "").trim();
+  if (!out) out = "upload";
+  const enc = new TextEncoder();
+  if (enc.encode(out).length > 180) {
+    const dot = out.lastIndexOf(".");
+    const ext = dot > 0 && out.length - dot <= 16 ? out.slice(dot) : "";
+    let base = dot > 0 ? out.slice(0, dot) : out;
+    while (enc.encode(base + ext).length > 180 && base.length > 1) base = base.slice(0, -1);
+    out = base + ext;
+  }
+  return out;
+}
+
+function renderFiles() {
+  const totalBytes = filesCache.reduce((a, f) => a + (Number(f.size) || 0), 0);
+  const count = filesCache.length;
+  $("#fileMeta").textContent = t("filesMeta", { n: count, s: fmtSize(totalBytes) });
+  $("#mFileCount").textContent = String(count);
+
+  const dropSub = $("#dropSub");
+  dropSub.textContent = maxUploadBytes
+    ? t("dropHint") + " · " + t("dropLimitPrefix") + fmtSize(maxUploadBytes)
+    : t("dropHint");
+
+  const list = $("#fileList");
+  const rows = [];
+
+  const transfers = (activeUpload ? [activeUpload] : []).concat(uploadQueue);
+  transfers.forEach((job) => {
+    const li = el("li", "file-row");
+    li.dataset.job = job.id;
+    const ico = el("div", "ftype"); ico.append(svg(fileGlyph(job.name)));
+    const info = el("div", "finfo");
+    const nameEl = el("div", "fname", job.name); nameEl.title = job.name;
+    const meta = el("div", "fmeta");
+    if (job.active) {
+      meta.append(el("span", null, `${job.pct}% · ${fmtSize(job.speed)}/s · ${fmtSize(job.file.size)}`));
+      const prog = el("div", "prog");
+      const fill = el("i"); fill.style.width = job.pct + "%";
+      prog.append(fill);
+      info.append(nameEl, meta, prog);
+    } else {
+      meta.append(el("span", null, t("queuedTag") + " · " + fmtSize(job.file.size)));
+      info.append(nameEl, meta);
+    }
+    const ops = el("div", "fops");
+    const cancel = el("button", "btn sm quiet danger", t("cancelBtn"));
+    cancel.type = "button"; cancel.dataset.act = "cancel-job";
+    ops.append(cancel);
+    li.append(ico, info, ops);
+    rows.push(li);
+  });
+
+  filesCache.forEach((f) => {
+    const li = el("li", "file-row");
+    li.dataset.name = f.name;
+    const ico = el("div", "ftype"); ico.append(svg(fileGlyph(f.name)));
+    const info = el("div", "finfo");
+    const nameEl = el("div", "fname", f.name); nameEl.title = f.name;
+    const meta = el("div", "fmeta");
+    meta.append(el("span", null, fmtSize(f.size)));
+    if (f.device) meta.append(el("span", null, "·"), el("span", null, f.device));
+    meta.append(el("span", null, "·"), el("span", null, f.mtime_str));
+    info.append(nameEl, meta);
+    if (f.renamed) {
+      const noteLine = el("div", "fmeta");
+      noteLine.append(el("span", "note", t("renamedTag")));
+      info.append(noteLine);
+    }
+
+    const ops = el("div", "fops");
+    const dl = el("a", "btn sm");
+    dl.href = API_FILES + "/" + encodeURIComponent(f.name);
+    dl.setAttribute("download", f.name);
+    dl.append(svg(IC.dl), el("span", null, t("downloadBtn")));
+
+    const del = el("button", "btn sm quiet icon danger");
+    del.type = "button"; del.dataset.act = "del-file";
+    del.append(svg(IC.x));
+    ops.append(dl, del);
+    li.append(ico, info, ops);
+    rows.push(li);
+  });
+
+  if (!rows.length) {
+    list.replaceChildren(el("li", "empty", t("emptyFiles")));
+  } else {
+    list.replaceChildren(...rows);
+  }
+}
+
+$("#fileList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const row = b.closest("li");
+  if (b.dataset.act === "cancel-job") {
+    const jid = row.dataset.job;
+    if (activeUpload && activeUpload.id === jid) {
+      activeUpload.aborted = true;
+      if (activeUpload.xhr) activeUpload.xhr.abort();
+    } else {
+      uploadQueue = uploadQueue.filter((j) => j.id !== jid);
+      renderFiles();
+    }
+    return;
+  }
+  if (b.dataset.act === "del-file") {
+    const fname = row.dataset.name;
+    if (!confirm(t("confirmDelFile") + "\n" + fname)) return;
+    try {
+      const res = await apiFetch(API_FILES + "/" + encodeURIComponent(fname), { method: "DELETE" }, 5000);
+      if (res.ok) {
+        filesCache = filesCache.filter((f) => f.name !== fname);
+        renderFiles();
+        toast(t("deleted") + fname);
+      } else {
+        let msg = t("deleteFailed");
+        try { const d = await res.json(); if (d.error) msg = d.error; } catch (_) {}
+        toast(msg);
+      }
+    } catch (_) {
+      toast(t("deleteFailed"));
+    }
+  }
+});
+
+function enqueueFiles(fileList) {
+  const arr = Array.from(fileList || []);
+  for (const file of arr) {
+    if (maxUploadBytes !== null && file.size > maxUploadBytes) {
+      toast(t("uploadTooLarge") + file.name + " (" + fmtSize(maxUploadBytes) + ")");
+      continue;
+    }
+    uploadQueue.push({
+      id: "u-" + Math.random().toString(36).slice(2, 10),
+      file,
+      name: cleanClientFilename(file.name),
+      pct: 0,
+      speed: 0,
+      active: false,
+      aborted: false,
+      xhr: null
+    });
+  }
+  renderFiles();
+  drainUploadQueue();
+}
+
+function runSingleUpload(job) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    job.xhr = xhr;
+    job.active = true;
+    const startTs = Date.now();
+    renderFiles();
+
+    xhr.open("PUT", API_FILES + "/" + encodeURIComponent(job.name), true);
+    xhr.setRequestHeader("X-LanDesk-Client", clientId);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        job.pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
+        const elapsed = Math.max((Date.now() - startTs) / 1000, 0.1);
+        job.speed = ev.loaded / elapsed;
+        renderFiles();
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        let data = {};
+        try { data = JSON.parse(xhr.responseText || "{}"); } catch (_) {}
+        resolve(data);
+      } else {
+        let msg = "HTTP " + xhr.status;
+        try { const d = JSON.parse(xhr.responseText || "{}"); if (d.error) msg = d.error; } catch (_) {}
+        reject(new Error(msg));
+      }
+    };
+    xhr.onabort = () => reject(new Error("ABORTED"));
+    xhr.onerror = () => reject(new Error("Network error"));
+    xhr.send(job.file);
+  });
+}
+
+async function drainUploadQueue() {
+  if (activeUpload || !uploadQueue.length) return;
+  while (uploadQueue.length) {
+    activeUpload = uploadQueue.shift();
+    try {
+      const res = await runSingleUpload(activeUpload);
+      const savedName = res.name || activeUpload.name;
+      toast((res.renamed ? t("uploadedRenamed") : t("uploaded")) + savedName);
+    } catch (err) {
+      if (activeUpload.aborted || err.message === "ABORTED") {
+        toast(t("uploadCanceled"));
+      } else {
+        toast(activeUpload.name + ": " + err.message);
+      }
+    } finally {
+      activeUpload = null;
+      renderFiles();
+      await pollState();
+    }
+  }
+}
+
+$("#pickFileBtn").addEventListener("click", () => $("#fileInput").click());
+$("#dropzone").addEventListener("click", () => $("#fileInput").click());
+$("#dropzone").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#fileInput").click(); } });
+$("#fileInput").addEventListener("change", () => { enqueueFiles($("#fileInput").files); $("#fileInput").value = ""; });
+
+let dragDepth = 0;
+window.addEventListener("dragenter", (e) => {
+  if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) {
+    e.preventDefault();
+    dragDepth++;
+    $("#dropMask").hidden = false;
+  }
+});
+window.addEventListener("dragover", (e) => { if (dragDepth > 0) e.preventDefault(); });
+window.addEventListener("dragleave", () => {
+  if (dragDepth > 0 && --dragDepth === 0) $("#dropMask").hidden = true;
+});
+window.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  $("#dropMask").hidden = true;
+  if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+    enqueueFiles(e.dataTransfer.files);
+  }
+});
+
+// Snippets
+async function loadSnippets() {
+  try {
+    const res = await apiFetch(API_SNIPS + "?t=" + Date.now(), {}, 5000);
+    if (!res.ok) return;
+    const data = await res.json();
+    lastSnipSeq = data.seq;
+    snippetsPersisted = !!data.persisted;
+    snippetsCache = data.snippets || [];
+    renderSnippets();
+  } catch (_) {}
+}
+
+function renderSnippets() {
+  $("#snipCount").textContent = String(snippetsCache.length);
+  $("#persistBanner").hidden = snippetsPersisted;
+
+  const uniqueTags = [...new Set(snippetsCache.map((s) => s.tag))];
+  if (activeTag && !uniqueTags.includes(activeTag)) activeTag = "";
+  const tabs = [{ val: "", label: t("allTag") }, ...uniqueTags.map((tg) => ({ val: tg, label: tg }))];
+  $("#tagTabs").replaceChildren(...tabs.map((tb) => {
+    const b = el("button", tb.val === activeTag ? "on" : "", tb.label);
+    b.type = "button";
+    b.onclick = () => { activeTag = tb.val; renderSnippets(); };
+    return b;
+  }));
+
+  const q = ($("#snipSearch").value || "").trim().toLowerCase();
+  const filtered = snippetsCache.filter((s) => {
+    if (activeTag && s.tag !== activeTag) return false;
+    if (!q) return true;
+    return (s.tag + " " + s.title + " " + s.content).toLowerCase().includes(q);
+  });
+
+  const grid = $("#snipGrid");
+  if (!filtered.length) {
+    grid.replaceChildren(el("div", "empty", t("emptySnips")));
+    return;
+  }
+  grid.replaceChildren(...filtered.map((s) => {
+    const card = el("article", "snip-card");
+    card.dataset.id = s.id;
+    const head = el("div", "snip-head");
+    const titles = el("div");
+    titles.append(el("div", "snip-title", s.title), el("div", "snip-cat", s.tag));
+
+    const ops = el("div", "item-ops");
+    const cp = el("button", "btn sm"); cp.type = "button"; cp.dataset.act = "copy";
+    cp.append(svg(IC.copy), el("span", null, t("copyBtn")));
+    const ed = el("button", "btn sm quiet icon"); ed.type = "button"; ed.dataset.act = "edit";
+    ed.append(svg(IC.edit));
+    const dl = el("button", "btn sm quiet icon danger"); dl.type = "button"; dl.dataset.act = "del";
+    dl.append(svg(IC.x));
+    ops.append(cp, ed, dl);
+
+    head.append(titles, ops);
+    card.append(head, el("pre", "code-block", s.content));
+    return card;
+  }));
+}
+
+$("#snipSearch").addEventListener("input", renderSnippets);
+$("#snipGrid").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const card = b.closest("[data-id]");
+  const id = card.dataset.id;
   const item = snippetsCache.find((s) => s.id === id);
-  if (item) copyText(item.content, btn);
-}}
+  if (!item) return;
 
-function openEditor(id) {{
-  editingId = id;
-  const item = id ? snippetsCache.find((s) => s.id === id) : null;
-  document.getElementById("editTag").value = item ? item.tag : "";
-  document.getElementById("editTitle").value = item ? item.title : "";
-  document.getElementById("editContent").value = item ? item.content : "";
-  document.getElementById("snipEditor").classList.remove("hidden");
-  document.getElementById("editTitle").focus();
-}}
-function closeEditor() {{
+  if (b.dataset.act === "copy") {
+    copyText(item.content, b, card.querySelector("pre"));
+  } else if (b.dataset.act === "edit") {
+    openEditor(item);
+  } else if (b.dataset.act === "del") {
+    if (!confirm(t("confirmDelSnip") + item.title + "?")) return;
+    try {
+      const res = await apiFetch(API_SNIPS + "/" + encodeURIComponent(id), { method: "DELETE" }, 5000);
+      if (res.ok) {
+        toast(t("deleted") + item.title);
+        lastSnipSeq = -1;
+        await loadSnippets();
+      } else {
+        toast(t("deleteFailed"));
+      }
+    } catch (_) {
+      toast(t("deleteFailed"));
+    }
+  }
+});
+
+const snapForm = () => [$("#fTag").value, $("#fTitle").value, $("#fBody").value].join("\u0000");
+function openEditor(item) {
+  editingId = item ? item.id : null;
+  $("#editHeading").textContent = item ? t("editSnipTitle") : t("newSnipBtn");
+  $("#fTag").value = item ? item.tag : "";
+  $("#fTitle").value = item ? item.title : "";
+  $("#fBody").value = item ? item.content : "";
+  editSnapshot = snapForm();
+  $("#editDialog").hidden = false;
+  $("#fTitle").focus();
+}
+function closeEditor(force) {
+  if (!force && snapForm() !== editSnapshot && !confirm(t("discardConfirm"))) return;
   editingId = null;
-  document.getElementById("snipEditor").classList.add("hidden");
-}}
+  $("#editDialog").hidden = true;
+}
 
-async function saveSnippet() {{
-  const payload = {{
-    tag: document.getElementById("editTag").value.trim() || "General",
-    title: document.getElementById("editTitle").value.trim() || "Untitled",
-    content: document.getElementById("editContent").value,
-  }};
-  const url = editingId ? (API_SNIPS + "/" + encodeURIComponent(editingId)) : API_SNIPS;
-  const method = editingId ? "PUT" : "POST";
-  const res = await fetchWithTimeout(url, {{
-    method,
-    headers: {{ "Content-Type": "application/json" }},
-    body: JSON.stringify(payload),
-  }}, 5000);
-  if (res.ok) {{
-    closeEditor();
+$("#newSnipBtn").addEventListener("click", () => openEditor(null));
+$("#saveSnipBtn").addEventListener("click", async () => {
+  const title = $("#fTitle").value.trim();
+  const content = $("#fBody").value;
+  if (!title && !content.trim()) { $("#fTitle").focus(); toast(t("titleRequired")); return; }
+  const btn = $("#saveSnipBtn");
+  btn.disabled = true;
+  try {
+    const payload = {
+      tag: $("#fTag").value.trim() || "General",
+      title: title || "Untitled",
+      content
+    };
+    const url = editingId ? (API_SNIPS + "/" + encodeURIComponent(editingId)) : API_SNIPS;
+    const method = editingId ? "PUT" : "POST";
+    const res = await apiFetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }, 5000);
+    if (!res.ok) {
+      let msg = t("saveFailed");
+      try { const d = await res.json(); if (d.error) msg = d.error; } catch (_) {}
+      toast(msg);
+      return;
+    }
+    closeEditor(true);
     toast(t("saved"));
     lastSnipSeq = -1;
     await loadSnippets();
-  }}
-}}
+  } catch (_) {
+    toast(t("saveFailed"));
+  } finally {
+    btn.disabled = false;
+  }
+});
 
-async function deleteSnippet(id) {{
-  if (!confirm(t("confirmDelSnip"))) return;
-  const res = await fetchWithTimeout(API_SNIPS + "/" + encodeURIComponent(id), {{ method: "DELETE" }}, 5000);
-  if (res.ok) {{
-    toast(t("deleted") + id);
+function exportSnippets() {
+  const blob = new Blob([JSON.stringify(snippetsCache, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "landesk-snippets.json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+$("#exportBtn").addEventListener("click", exportSnippets);
+$("#exportBannerBtn").addEventListener("click", exportSnippets);
+$("#importBtn").addEventListener("click", () => $("#snipImportInput").click());
+$("#snipImportInput").addEventListener("change", async () => {
+  const input = $("#snipImportInput");
+  const f = input.files[0];
+  input.value = "";
+  if (!f) return;
+  try {
+    const raw = JSON.parse(await f.text());
+    const res = await apiFetch(API_SNIPS + "/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(raw)
+    }, 5000);
+    if (!res.ok) {
+      let msg = "HTTP " + res.status;
+      try { const d = await res.json(); if (d.error) msg = d.error; } catch (_) {}
+      toast(t("importFailed") + msg);
+      return;
+    }
+    const d = await res.json();
+    toast(t("imported") + d.imported);
     lastSnipSeq = -1;
     await loadSnippets();
-  }}
-}}
+  } catch (err) {
+    toast(t("importFailed") + (err && err.message ? err.message : "Invalid JSON"));
+  }
+});
 
-function exportSnippets() {{
-  const blob = new Blob([JSON.stringify(snippetsCache, null, 2)], {{ type: "application/json" }});
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "landesk-snippets.json";
-  a.click();
-  URL.revokeObjectURL(a.href);
-}}
+// QR & Devices Modal
+function renderDevices() {
+  const host = $("#deviceRows");
+  if (!devicesCache.length) {
+    host.replaceChildren(el("div", "dev-row", t("connectedOne")));
+    return;
+  }
+  host.replaceChildren(...devicesCache.map((d) => {
+    const row = el("div", "dev-row");
+    const left = el("div");
+    left.append(el("strong", null, d.label));
+    if (d.is_host) left.append(document.createTextNode(" · " + t("hostTag")));
+    const st = el("span", "dev-status" + (d.online ? "" : " idle"));
+    st.append(el("i"), el("span", null, d.online ? t("online") : t("idle")));
+    row.append(left, st);
+    return row;
+  }));
+}
 
-snipImportInput.addEventListener("change", async () => {{
-  const f = snipImportInput.files[0];
-  snipImportInput.value = "";
-  if (!f) return;
-  try {{
-    const raw = JSON.parse(await f.text());
-    const res = await fetchWithTimeout(API_SNIPS + "/import", {{
-      method: "POST",
-      headers: {{ "Content-Type": "application/json" }},
-      body: JSON.stringify(raw),
-    }}, 5000);
-    if (res.ok) {{
-      const d = await res.json();
-      toast(t("imported") + d.imported);
-      lastSnipSeq = -1;
-      await loadSnippets();
-    }}
-  }} catch (e) {{
-    toast("Invalid JSON");
-  }}
-}});
+function openQrDialog() {
+  const img = $("#qrImg");
+  const errBox = $("#qrErr");
+  img.hidden = false;
+  errBox.hidden = true;
+  img.onerror = () => {
+    img.hidden = true;
+    errBox.textContent = t("qrTooLong");
+    errBox.hidden = false;
+  };
+  img.src = API_QR + "?t=" + Date.now();
+  renderDevices();
+  $("#qrDialog").hidden = false;
+}
+$("#qrOpenBtn").addEventListener("click", openQrDialog);
+$("#connBtn").addEventListener("click", openQrDialog);
+$("#copyUrlBtn").addEventListener("click", (e) => copyText($("#lanUrl").textContent, e.currentTarget));
+$("#brandLink").addEventListener("click", (e) => { e.preventDefault(); switchView("desk"); });
 
+document.addEventListener("click", (e) => {
+  if (e.target.closest("#qrDialog [data-close]") || e.target === $("#qrDialog")) $("#qrDialog").hidden = true;
+  if (e.target.closest("#editDialog [data-close]") || e.target === $("#editDialog")) closeEditor(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    $("#qrDialog").hidden = true;
+    if (!$("#editDialog").hidden) closeEditor(false);
+  }
+});
+
+// Navigation
+function switchView(next) {
+  currentView = next;
+  const isSnip = next === "snippets";
+  $("#view-desk").hidden = isSnip;
+  $("#view-snippets").hidden = !isSnip;
+  if (next === "clip" || next === "files") $("#view-desk").dataset.m = next;
+  document.querySelectorAll(".nav button").forEach((b) => {
+    const v = b.dataset.view;
+    b.classList.toggle(
+      "on",
+      v === next || (next === "desk" && v === "clip") || ((next === "clip" || next === "files") && v === "desk")
+    );
+  });
+}
+document.querySelectorAll(".nav button").forEach((b) => b.addEventListener("click", () => switchView(b.dataset.view)));
+
+// I18n
+function applyI18n() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  $("#langBtn").textContent = lang === "zh" ? "EN" : "中文";
+  document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach((node) => { node.placeholder = t(node.dataset.i18nPh); });
+  $("#composerHint").textContent = t("hintEnter");
+  const helpList = $("#helpList");
+  helpList.replaceChildren(...t("helpSteps").map((step) => el("li", null, step)));
+  renderStatus();
+  renderClips();
+  renderFiles();
+  renderSnippets();
+  renderDevices();
+}
+$("#langBtn").addEventListener("click", () => {
+  lang = lang === "zh" ? "en" : "zh";
+  safeStoreSet("landesk_lang", lang);
+  applyI18n();
+});
+$("#themeBtn").addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
+
+// Unified state poller
+async function pollState() {
+  if (isPolling || netState === "expired") return;
+  isPolling = true;
+  try {
+    const q = lastClipSeq >= 0 ? `?clip_seq=${lastClipSeq}&t=${Date.now()}` : `?t=${Date.now()}`;
+    const res = await apiFetch(API_STATE + q, {}, 4000);
+    if (res.status === 404) {
+      netState = "expired";
+      renderStatus();
+      return;
+    }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+
+    const wasReconnecting = netState !== "ok";
+    netState = "ok";
+    if (data.max_upload_bytes !== undefined) maxUploadBytes = data.max_upload_bytes;
+    if (data.max_clipboard_bytes) maxClipboardBytes = data.max_clipboard_bytes;
+    if (data.lan_url) $("#lanUrl").textContent = data.lan_url;
+
+    const restarted = sessionId && data.session_id && sessionId !== data.session_id;
+    sessionId = data.session_id || sessionId;
+
+    if (data.clip) {
+      if (restarted || !data.clip.unchanged) {
+        lastClipSeq = data.clip.seq;
+        if (Array.isArray(data.clip.items)) serverClips = data.clip.items;
+        renderClips();
+      }
+    }
+
+    if (Array.isArray(data.files)) {
+      filesCache = data.files;
+      renderFiles();
+    }
+
+    if (Array.isArray(data.devices)) {
+      devicesCache = data.devices;
+      if (!$("#qrDialog").hidden) renderDevices();
+    }
+
+    if (data.snippets) {
+      snippetsPersisted = !!data.snippets.persisted;
+      if (data.snippets.seq !== lastSnipSeq) {
+        await loadSnippets();
+      } else {
+        $("#persistBanner").hidden = snippetsPersisted;
+      }
+    }
+
+    renderStatus();
+    if ((wasReconnecting || restarted) && pendingClips.length) {
+      flushPendingClips();
+    }
+  } catch (_) {
+    if (netState !== "expired") {
+      netState = "reconnecting";
+      renderStatus();
+    }
+  } finally {
+    isPolling = false;
+  }
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && netState !== "expired") pollState();
+});
+
+applyTheme(theme);
 applyI18n();
-pollClipboard();
+pollState();
 loadSnippets();
-setInterval(pollClipboard, 1500);
-setInterval(() => loadFiles(false), 3000);
-setInterval(loadSnippets, 5000);
+setInterval(() => { if (!document.hidden && netState !== "expired") pollState(); }, 1500);
+setInterval(() => { if (!document.hidden && serverClips.length) renderClips(); }, 30000);
 </script>
 </body>
 </html>"""
+
+
+def render_index_html(prefix: str, lan_url: str, version: str) -> bytes:
+    """Render the self-contained single-page workbench HTML."""
+    safe_prefix_js = json.dumps(prefix).replace("</", "<\\/")
+    page = (
+        _HTML_TEMPLATE
+        .replace("__PREFIX__", safe_prefix_js)
+        .replace("__LAN_URL__", html.escape(lan_url, quote=True))
+        .replace("__VERSION__", html.escape(version, quote=True))
+    )
     return page.encode("utf-8")

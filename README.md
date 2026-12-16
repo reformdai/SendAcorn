@@ -19,12 +19,12 @@ Existing tools either require installing an app on every device (painful on a fr
 ## Features
 
 - **Zero Runtime Dependencies**: Pure Python 3.9+ standard library — no `pip` bloat, no external CDNs, works on completely air-gapped / offline LANs.
-- **RAM-Only Live Shared Clipboard**: Two-way auto-sync every 1.5s; text lives strictly in memory and vanishes when the server stops. One-click copy works reliably over plain HTTP LAN IPs.
-- **Two-Way Streaming File Drop**: Drag-and-drop multi-file uploads with live percentage & `MB/s` speed readout; streamed in 1 MiB chunks directly to disk (handles multi-GB files with minimal RAM) with atomic `.part` writes and UTF-8 filename download headers.
-- **Editable Snippets Board**: Add, edit, search, delete, import, and export reusable command/text snippets as JSON (pass `--snippets ./playbook.json` to load & persist your own playbooks).
-- **Built-in Offline QR Code**: Pure-Python ISO/IEC 18004 QR encoder prints a scannable QR right in your terminal and serves an offline SVG QR modal in the web UI.
-- **LAN-First Security Defaults**: Random 12-hex URL path token by default (`/` returns `404`), filename sanitization against path traversal & hidden files, optional `--max-upload-mb` cap.
-- **Bilingual UI**: Clean responsive interface with 1-click **English / 中文** switch.
+- **RAM-Only Live Clipboard Stream**: Multi-item real-time clipboard stream (newest first, up to 50 items) with IME-safe composer, offline pending queue, paste-screenshot-to-upload, and honest HTTP copy fallback — strictly in memory, vanishes on exit.
+- **Two-Way Streaming File Drop**: Global drag-and-drop & serial multi-file upload queue with live percentage, `MB/s` speed readout, cancel support, and automatic conflict renaming (`file (1).ext`) so existing files are never silently overwritten; streamed in 1 MiB chunks directly to disk with atomic `.part` writes.
+- **Editable Snippets Board**: Add, edit, tag-filter, search, delete, import, and export reusable command/text snippets as JSON (pass `--snippets ./playbook.json` to persist; refuses to overwrite corrupted JSON files).
+- **Built-in Offline QR Code & Device Presence**: Pure-Python ISO/IEC 18004 QR encoder prints a scannable QR in your terminal (with Windows ASCII fallback) and serves an offline SVG QR + connected devices modal in the web UI.
+- **LAN-First Security Defaults**: Random 12-hex URL path token by default (`/` returns `404`), strict filename/symlink sanitization, CSRF (`Origin` + `Content-Type`) & CSP/security headers, socket timeouts, and optional `--max-upload-mb` cap.
+- **Bilingual & Dual-Theme UI**: Clean responsive workbench with 1-click **English / 中文** and **Light / Dark** switches.
 
 ## Quick Start
 
@@ -65,13 +65,21 @@ Open the **LAN URL** (or scan the QR code) on any other device connected to the 
 | --- | --- | --- |
 | `-p, --port` | `8899` | Port to listen on |
 | `--host` | `0.0.0.0` | Bind interface |
+| `--lan-ip` | auto-detected | Override LAN IP for URL & QR code (helpful with VPN/TUN) |
 | `-d, --dir` | `./landesk-files` | Directory for uploaded/shared files |
 | `-t, --token` | random 12-hex | Custom URL token prefix (`/s/<token>/`) |
 | `--no-auth` | `false` | Disable token prefix (serve at `/`; use only on trusted networks) |
 | `-s, --snippets` | none (RAM) | JSON file path to load & persist snippets |
 | `--max-upload-mb` | unlimited | Optional per-file upload cap in MB |
 | `--no-qr` | `false` | Skip printing QR code in terminal |
-| `-q, --quiet` | `false` | Suppress per-request access logs |
+| `-q, --quiet` | `false` | Suppress access logs |
+| `-v, --verbose` | `false` | Include high-frequency polling requests in access logs |
+
+## Troubleshooting
+
+- **Phone cannot open the QR URL**: Confirm both devices are on the same Wi-Fi without AP isolation. If a VPN/TUN proxy (e.g. Clash/Surge/Tailscale) is active, pass `--lan-ip <your-wifi-ip>`.
+- **Windows**: Allow Python on Private networks in the Windows Defender Firewall prompt.
+- **WSL2**: Default NAT networking is unreachable from phones; use `networkingMode=mirrored` in `.wslconfig` or run `landesk` directly on Windows.
 
 ## Security Model
 

@@ -6,7 +6,7 @@ Supports UTF-8 payloads up to 134 bytes (plenty for LAN URLs) and renders both:
 """
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 # (version, total_data_codewords, num_blocks, data_per_block, ecc_per_block, align_centers)
 _VERSION_SPECS: List[Tuple[int, int, int, int, int, List[int]]] = [
@@ -306,7 +306,7 @@ def make_matrix(text: str) -> List[List[int]]:
         col -= 2
 
     # 6. Pick best mask (0..7)
-    best_grid: List[List[int]] | None = None
+    best_grid: Optional[List[List[int]]] = None
     best_score = 10**9
     for mask in range(8):
         cand = [row[:] for row in modules]
@@ -324,7 +324,7 @@ def make_matrix(text: str) -> List[List[int]]:
     return best_grid
 
 
-def render_svg(text: str, border: int = 3, module_px: int = 6) -> str:
+def render_svg(text: str, border: int = 4, module_px: int = 6) -> str:
     """Render a crisp inline SVG QR code with white background."""
     grid = make_matrix(text)
     n = len(grid)
@@ -346,8 +346,8 @@ def render_svg(text: str, border: int = 3, module_px: int = 6) -> str:
     )
 
 
-def render_terminal(text: str, border: int = 2) -> str:
-    """Render a compact UTF-8 half-block QR code for terminal output (dark text on light quiet zone)."""
+def render_terminal(text: str, border: int = 3, ascii_only: bool = False) -> str:
+    """Render a compact QR code for terminal output (dark modules on light quiet zone)."""
     grid = make_matrix(text)
     n = len(grid)
     padded = (
@@ -355,11 +355,12 @@ def render_terminal(text: str, border: int = 2) -> str:
         + [[0] * border + row + [0] * border for row in grid]
         + [[0] * (n + 2 * border) for _ in range(border)]
     )
+    if ascii_only:
+        return "\n".join("".join("  " if v else "##" for v in row) for row in padded)
     if len(padded) % 2 == 1:
         padded.append([0] * len(padded[0]))
 
-    # Invert for dark terminal backgrounds: light module -> filled block (white), dark module -> space
-    # Using ANSI white background + black foreground guarantees scannability on BOTH dark and light terminals!
+    # ANSI white background + black foreground guarantees scannability on BOTH dark and light terminals.
     lines: List[str] = []
     for r in range(0, len(padded), 2):
         top = padded[r]
