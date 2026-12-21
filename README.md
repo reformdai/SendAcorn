@@ -10,20 +10,20 @@
 ## Why LanDesk?
 
 When setting up a new workstation, moving between macOS and Windows/WSL2, or grabbing screenshots from a phone, you constantly hit three tiny frictions at once:
-1. Passing commands, SSH keys, or logs back and forth (**live clipboard**)
+1. Passing commands, links, or logs back and forth (**live web clipboard**)
 2. Moving installers, tarballs, or photos over LAN without chat app limits (**streaming file drop**)
 3. Keeping a reusable checklist of setup commands one click away (**editable snippets**)
 
-Existing tools either require installing an app on every device (painful on a fresh PC/iPad) or rely on third-party servers. **LanDesk** combines all three into a pure Python 3 standard-library workbench that starts in 1 second.
+**LanDesk** puts all three workflows in a single browser workbench built with the Python 3 standard library and started with one command.
 
 ## Features
 
 - **Zero Runtime Dependencies**: Pure Python 3.9+ standard library — no `pip` bloat, no external CDNs, works on completely air-gapped / offline LANs.
-- **RAM-Only Live Clipboard Stream**: Multi-item real-time clipboard stream (newest first, up to 50 items) with IME-safe composer, offline pending queue, paste-screenshot-to-upload, and honest HTTP copy fallback — strictly in memory, vanishes on exit.
-- **Two-Way Streaming File Drop**: Global drag-and-drop & serial multi-file upload queue with live percentage, `MB/s` speed readout, cancel support, and automatic conflict renaming (`file (1).ext`) so existing files are never silently overwritten; streamed in 1 MiB chunks directly to disk with atomic `.part` writes.
-- **Editable Snippets Board**: Add, edit, tag-filter, search, delete, import, and export reusable command/text snippets as JSON (pass `--snippets ./playbook.json` to persist; refuses to overwrite corrupted JSON files).
+- **RAM-Only Live Clipboard Stream**: Multi-item web clipboard stream (newest first, up to 50 items) that shares text when you explicitly send it (not background OS clipboard syncing), with IME-safe composer, offline pending queue, new-session pause for unsent items (kept locally for manual copy/delete instead of auto-sending into a restarted session), paste-screenshot-to-upload (stored as files on disk), and honest HTTP copy fallback. Clipboard text stays strictly in server RAM and vanishes on exit.
+- **Two-Way Streaming File Drop**: Global drag-and-drop & serial multi-file upload queue with live percentage, `MB/s` speed readout, cancel support, and default automatic conflict renaming (`file (1).ext`) via hidden `.landesk-upload-*.part` temp files and atomic no-overwrite publish. Default no-overwrite protection uses hard-link publish on non-Windows systems (returning an error rather than silently overwriting if unsupported) and non-overwriting rename on Windows; the upload API also supports explicit `?conflict=overwrite`. Streamed in 1 MiB chunks directly to disk.
+- **Editable Snippets Board**: Add, edit, tag-filter, search, delete, import, and export reusable command/text snippets as JSON (pass `--snippets ./playbook.json` to persist; strictly validates JSON field types and Unicode, refusing to overwrite invalid/corrupted files).
 - **Built-in Offline QR Code & Device Presence**: Pure-Python ISO/IEC 18004 QR encoder prints a scannable QR in your terminal (with Windows ASCII fallback) and serves an offline SVG QR + connected devices modal in the web UI.
-- **LAN-First Security Defaults**: Random 12-hex URL path token by default (`/` returns `404`), strict filename/symlink sanitization, CSRF (`Origin` + `Content-Type`) & CSP/security headers, socket timeouts, and optional `--max-upload-mb` cap.
+- **LAN-First Security Defaults**: Random 12-hex URL path token by default (`/` returns `404`), strict filename/symlink sanitization, CSRF (`Origin` + `Content-Type`) & CSP/security headers, socket timeouts, sanitized access/error logs (client IP + fixed action categories; suppress with `-q`), and optional `--max-upload-mb` cap.
 - **Bilingual & Dual-Theme UI**: Clean responsive workbench with 1-click **English / 中文** and **Light / Dark** switches.
 
 ## Quick Start
@@ -83,10 +83,12 @@ Open the **LAN URL** (or scan the QR code) on any other device connected to the 
 
 ## Security Model
 
-- Designed for **trusted local networks** (home Wi-Fi, personal hotspot, Tailscale mesh).
-- Uses a random URL token by default so casual LAN port scans hitting `/` get `404`.
-- **Not HTTPS**: do not expose LanDesk directly to the public internet, and avoid sending long-lived production secrets over untrusted shared Wi-Fi.
-- Clipboard content is **never written to disk**; uploaded files stay in `--dir` until deleted via the UI or disk.
+- Run **only on trusted local networks** (home Wi-Fi, personal hotspot, Tailscale mesh).
+- **Plain HTTP (unencrypted)**: never expose LanDesk to the public internet, and do not share sensitive secrets, passwords, or private keys over LanDesk.
+- Anyone who has the access URL (including the token path) can **read, modify, and delete** all shared clipboard items, files, and snippets.
+- **Operational hygiene**: point `--dir` to a **dedicated empty directory**, keep `--snippets` **outside** `--dir` (even though LanDesk hides and blocks file-route access if placed inside), and set `--max-upload-mb` to bound uploads.
+- **Storage & logs**: server clipboard text stays in RAM only (cleared on exit), while uploaded files and pasted screenshots persist in `--dir` until deleted. Startup output in your terminal shows the pairing URL and QR code for the operator. Runtime access/error logs record the client IP, fixed action categories, and status codes (not pairing tokens, raw URLs, queries, filenames, or request bodies); pass `-q` / `--quiet` to suppress them.
+- **Upgrade note**: current versions use hidden `.landesk-upload-*.part` temp files. If upgrading from an older version that wrote `<name>.<8-hex>.part`, inspect `--dir` before first run and clean up any stale partial files manually — LanDesk will not auto-delete them because they cannot be reliably distinguished from normal `.part` files.
 
 ## Development & Tests
 
