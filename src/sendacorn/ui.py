@@ -1,15 +1,27 @@
-"""Self-contained bilingual (EN / ZH) responsive web UI for LanDesk (zero CDN dependencies)."""
+"""Self-contained bilingual (EN / ZH) responsive web UI for SendAcorn (zero CDN dependencies)."""
 from __future__ import annotations
 
 import html
 import json
+from base64 import b64encode
+from importlib.resources import files
+
+
+def _svg_uri(name: str) -> str:
+    data = files(__package__).joinpath(name).read_bytes()
+    return "data:image/svg+xml;base64," + b64encode(data).decode("ascii")
+
+
+_ICON_URI = _svg_uri("icon.svg")
+_FAVICON_URI = _svg_uri("favicon.svg")
 
 _HTML_TEMPLATE = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LanDesk · LAN Workbench</title>
+<title>SendAcorn · Wi-Fi File Transfer &amp; Shared Clipboard</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="__FAVICON_URI__">
 <style>
 :root {
   --bg: #f6f6f3;
@@ -96,15 +108,11 @@ svg.ic { width: 16px; height: 16px; flex-shrink: 0; display: block; }
 }
 .topbar-in {
   max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 20px;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto 1fr; align-items: center; gap: 16px;
 }
 .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
-.mark {
-  width: 28px; height: 28px; border-radius: 8px;
-  background: var(--primary-bg); color: var(--primary-ink);
-  display: grid; place-items: center; flex-shrink: 0;
-}
+.mark { flex-shrink: 0; }
 .wordmark { font-size: 16px; font-weight: 700; letter-spacing: -0.025em; }
 .ver-tag { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
 .vdiv { width: 1px; height: 16px; background: var(--line-strong); flex-shrink: 0; }
@@ -476,6 +484,9 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 [data-theme="dark"] .toast button { color: #2457f5; }
 
 /* Mobile */
+@media (max-width: 1000px) {
+  .ver-tag, .vdiv { display: none; }
+}
 @media (max-width: 840px) {
   .topbar { height: auto; }
   .topbar-in {
@@ -513,15 +524,11 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
   <div class="topbar-in">
     <div class="brand-group">
       <a class="brand" href="#top" id="brandLink">
-        <span class="mark" aria-hidden="true">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 8h11l-3-3"/><path d="M17 16H6l3 3"/>
-          </svg>
-        </span>
-        <span class="wordmark">LanDesk</span>
-        <span class="ver-tag hide-sm">v__VERSION__</span>
+        <img class="mark" src="__ICON_URI__" width="28" height="28" alt="">
+        <span class="wordmark">SendAcorn</span>
+        <span class="ver-tag">v__VERSION__</span>
       </a>
-      <span class="vdiv hide-sm"></span>
+      <span class="vdiv"></span>
       <button class="conn-btn" id="connBtn" type="button">
         <i class="conn-dot"></i>
         <span id="connText">Connected</span>
@@ -569,7 +576,7 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 
       <div class="composer-wrap">
         <div class="composer">
-          <textarea id="draft" rows="2" data-i18n-ph="clipPh" placeholder="Paste commands, links, keys, or logs and press Enter to share across devices (paste screenshots to upload)"></textarea>
+          <textarea id="draft" rows="2" data-i18n-ph="clipPh" placeholder="Paste commands, links, or logs and press Enter to share across devices (paste screenshots to upload)"></textarea>
           <div class="composer-foot">
             <span class="composer-hint" id="composerHint"></span>
             <button class="btn pri sm" id="sendBtn" type="button" disabled>
@@ -656,9 +663,9 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 
 <!-- Pairing & Devices Dialog -->
 <div class="scrim" id="qrDialog" hidden>
-  <div class="dialog" role="dialog" aria-label="QR Connect">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="qrHeading">
     <div class="dialog-head">
-      <h3 data-i18n="qrTitle">Scan to Connect</h3>
+      <h3 id="qrHeading" data-i18n="qrTitle">Connect to SendAcorn</h3>
       <button class="btn quiet icon sm" data-close type="button" aria-label="Close">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -684,7 +691,7 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 
 <!-- Snippet Editor Dialog -->
 <div class="scrim" id="editDialog" hidden>
-  <div class="dialog" role="dialog" aria-label="Snippet Editor">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="editHeading">
     <div class="dialog-head">
       <h3 id="editHeading">New Snippet</h3>
       <button class="btn quiet icon sm" data-close type="button" aria-label="Close">
@@ -725,7 +732,7 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
   </div>
 </div>
 
-<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" type="button" hidden></button></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" type="button" hidden></button></div>
 
 <script>
 "use strict";
@@ -745,7 +752,7 @@ const I18N = {
     qrBtn: "QR Connect",
     clipTitle: "Live Clipboard",
     clearBtn: "Clear",
-    clipPh: "Paste commands, links, keys, or logs and press Enter to share across devices (paste screenshots to upload)",
+    clipPh: "Paste commands, links, or logs and press Enter to share across devices (paste screenshots to upload)",
     sendBtn: "Send",
     hintEnter: "Enter to send · Shift+Enter for newline",
     filesTitle: "File Drop",
@@ -762,7 +769,7 @@ const I18N = {
     exportBtn: "Export",
     newSnipBtn: "New Snippet",
     editSnipTitle: "Edit Snippet",
-    qrTitle: "Scan to Connect",
+    qrTitle: "Connect to SendAcorn",
     copyBtn: "Copy",
     copiedBtn: "Copied",
     downloadBtn: "Download",
@@ -779,7 +786,7 @@ const I18N = {
     helpTitle: "Can't open on phone? Troubleshooting",
     helpSteps: [
       "Ensure phone and host are on the same Wi-Fi (guest Wi-Fi often enables AP isolation).",
-      "If a VPN/TUN proxy is active, override the IP with: landesk --lan-ip <your-wifi-ip>",
+      "If a VPN/TUN proxy is active, override the IP with: sendacorn --lan-ip <your-wifi-ip>",
       "On Windows, allow Python on Private networks in the Firewall prompt.",
       "On WSL2, default NAT is unreachable from phones; use mirrored networking or run on Windows."
     ],
@@ -787,7 +794,7 @@ const I18N = {
     connectedMany: "Connected · {n} devices",
     reconnecting: "Reconnecting...",
     expired: "Session expired",
-    expiredBannerTitle: "LanDesk restarted and rotated its access token.",
+    expiredBannerTitle: "SendAcorn restarted and rotated its access token.",
     expiredBannerSub: "Scan the new QR code in your terminal to reconnect (use --token to keep a fixed URL).",
     reconnectBannerTitle: "Connection interrupted.",
     reconnectBannerSub: "Retrying automatically. Your local content will not be overwritten.",
@@ -820,7 +827,7 @@ const I18N = {
     uploadCanceled: "Upload canceled",
     uploadTooLarge: "Exceeds max file size: ",
     clipTooLarge: "Text exceeds 2 MB clipboard limit",
-    confirmDelFile: "Delete this file from LanDesk?",
+    confirmDelFile: "Delete this file from SendAcorn?",
     deleted: "Deleted: ",
     deleteFailed: "Delete failed",
     confirmDelSnip: "Delete snippet: ",
@@ -833,7 +840,19 @@ const I18N = {
     qrTooLong: "LAN URL is too long for QR (max 134 bytes). Copy the link below instead.",
     thisDevice: "This device",
     deviceFallback: "Device",
-    reloadBtn: "Reload"
+    reloadBtn: "Reload",
+    staleSessionBannerTitle: "Server restarted (new session).",
+    staleSessionBannerSub: "{n} unsent item(s) from the previous session were paused so they won't auto-send here. Copy or remove them below.",
+    dismissHeldBtn: "Dismiss",
+    staleTag: "Prev session · Not sent",
+    tooLargeTag: "Not sent · Too large",
+    confirmReplaceSnips: "This file requests replacing all existing snippets. Continue?",
+    deleteClipLabel: "Delete clip",
+    deleteFileLabel: "Delete file",
+    editSnipLabel: "Edit snippet",
+    deleteSnipLabel: "Delete snippet",
+    closeDialogLabel: "Close",
+    toggleThemeLabel: "Toggle theme"
   },
   zh: {
     navDesk: "工作台",
@@ -860,7 +879,7 @@ const I18N = {
     exportBtn: "导出",
     newSnipBtn: "新建片段",
     editSnipTitle: "编辑片段",
-    qrTitle: "扫码连接 LanDesk",
+    qrTitle: "扫码连接 SendAcorn",
     copyBtn: "复制",
     copiedBtn: "已复制",
     downloadBtn: "下载",
@@ -877,7 +896,7 @@ const I18N = {
     helpTitle: "手机扫完打不开？查看排查",
     helpSteps: [
       "确认手机与主机连在同一 Wi-Fi，且路由器未开启 AP 隔离。",
-      "若开启 VPN/代理 TUN 模式导致 IP 识别有误，可用 landesk --lan-ip <局域网IP> 指定。",
+      "若开启 VPN/代理 TUN 模式导致 IP 识别有误，可用 sendacorn --lan-ip <局域网IP> 指定。",
       "Windows 首次启动请在防火墙弹窗勾选允许专用网络访问。",
       "WSL2 默认 NAT 手机不可直达，建议改用 mirrored 网络或在 Windows 侧运行。"
     ],
@@ -885,7 +904,7 @@ const I18N = {
     connectedMany: "已连接 · {n} 台设备",
     reconnecting: "连接中断，重试中...",
     expired: "会话已失效",
-    expiredBannerTitle: "LanDesk 服务已重启，访问 Token 已更新。",
+    expiredBannerTitle: "SendAcorn 服务已重启，访问 Token 已更新。",
     expiredBannerSub: "请重新扫描主机终端里的二维码（如需固定地址，启动时传 --token）。",
     reconnectBannerTitle: "与主机连接暂时中断。",
     reconnectBannerSub: "正在自动重连，当前页面内容不会被覆盖。",
@@ -931,7 +950,19 @@ const I18N = {
     qrTooLong: "当前访问地址超过二维码长度上限（134 字节），请直接复制下方链接。",
     thisDevice: "本机",
     deviceFallback: "设备",
-    reloadBtn: "刷新页面"
+    reloadBtn: "刷新页面",
+    staleSessionBannerTitle: "服务已重启为新会话。",
+    staleSessionBannerSub: "{n} 条旧会话未发送内容已暂停自动发送，保留在下方供手动复制或删除；当前可继续使用新会话。",
+    dismissHeldBtn: "忽略",
+    staleTag: "旧会话未发送",
+    tooLargeTag: "未发送 · 超出限制",
+    confirmReplaceSnips: "该导入文件将覆盖清空当前全部片段，确定继续？",
+    deleteClipLabel: "删除剪贴",
+    deleteFileLabel: "删除文件",
+    editSnipLabel: "编辑片段",
+    deleteSnipLabel: "删除片段",
+    closeDialogLabel: "关闭",
+    toggleThemeLabel: "切换主题"
   }
 };
 
@@ -966,13 +997,18 @@ const isCoarse = matchMedia("(pointer: coarse)").matches;
 function safeStoreGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
 function safeStoreSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
 
-let clientId = safeStoreGet("landesk_cid");
-if (!clientId || !/^[A-Za-z0-9_-]{4,32}$/.test(clientId)) {
-  clientId = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  safeStoreSet("landesk_cid", clientId);
+// Read old preferences on the same origin without changing the old keys.
+function readPreference(name) {
+  return safeStoreGet("sendacorn_" + name) || safeStoreGet("landesk_" + name);
 }
 
-let lang = safeStoreGet("landesk_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+let clientId = readPreference("cid");
+if (!clientId || !/^[A-Za-z0-9_-]{4,32}$/.test(clientId)) {
+  clientId = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+safeStoreSet("sendacorn_cid", clientId);
+
+let lang = readPreference("lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
 const t = (k, vars) => {
   let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
   if (vars && typeof s === "string") {
@@ -981,12 +1017,12 @@ const t = (k, vars) => {
   return s;
 };
 
-let theme = safeStoreGet("landesk_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+let theme = readPreference("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 function applyTheme(next) {
   theme = next;
   document.documentElement.dataset.theme = next;
   $("#themeIc").innerHTML = next === "dark" ? IC.sun : IC.moon;
-  safeStoreSet("landesk_theme", next);
+  safeStoreSet("sendacorn_theme", next);
 }
 
 function fmtSize(n) {
@@ -1022,6 +1058,8 @@ let maxClipboardBytes = 2 * 1024 * 1024;
 let snippetsPersisted = true;
 let serverClips = [];
 let pendingClips = [];
+let heldClips = [];
+let staleBannerDismissed = false;
 let expandedClips = new Set();
 let filesCache = [];
 let uploadQueue = [];
@@ -1031,6 +1069,8 @@ let devicesCache = [];
 let activeTag = "";
 let editingId = null;
 let editSnapshot = "";
+let qrOpener = null;
+let editOpener = null;
 let isPolling = false;
 let isFlushingClips = false;
 let currentView = "desk";
@@ -1038,7 +1078,7 @@ let currentView = "desk";
 async function apiFetch(url, opts, timeoutMs) {
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), timeoutMs || 5000);
-  const headers = Object.assign({ "X-LanDesk-Client": clientId }, (opts && opts.headers) || {});
+  const headers = Object.assign({ "X-SendAcorn-Client": clientId }, (opts && opts.headers) || {});
   try {
     return await fetch(url, Object.assign({}, opts || {}, { headers, signal: ctrl.signal }));
   } finally {
@@ -1143,15 +1183,60 @@ function renderStatus() {
     host.append(b);
   }
 
+  const staleCount = heldClips.filter((c) => c.reason === "session").length;
+  if (netState !== "expired" && staleCount && !staleBannerDismissed) {
+    const b = el("div", "banner warn");
+    const m = el("div", "banner-main");
+    const wrap = el("div");
+    wrap.append(
+      el("b", null, t("staleSessionBannerTitle")),
+      document.createTextNode(" "),
+      el("span", null, t("staleSessionBannerSub", { n: staleCount }))
+    );
+    m.append(wrap);
+    const dismiss = el("button", "btn sm", t("dismissHeldBtn"));
+    dismiss.type = "button";
+    dismiss.onclick = () => {
+      staleBannerDismissed = true;
+      renderStatus();
+    };
+    b.append(m, dismiss);
+    host.append(b);
+  }
+
   $("#draft").disabled = netState === "expired";
   updateSendBtn();
+}
+
+function handleSessionChange(nextSessionId) {
+  if (!nextSessionId) return false;
+  if (!sessionId) {
+    sessionId = nextSessionId;
+    return false;
+  }
+  if (sessionId === nextSessionId) return false;
+  sessionId = nextSessionId;
+  lastClipSeq = -1;
+  lastSnipSeq = -1;
+  serverClips = [];
+  expandedClips.clear();
+  if (pendingClips.length) {
+    heldClips = [
+      ...pendingClips.map((p) => ({ id: p.id, text: p.text, created_at: p.created_at, reason: "session" })),
+      ...heldClips
+    ];
+    pendingClips = [];
+    staleBannerDismissed = false;
+  }
+  return true;
 }
 
 // Render Clip Stream
 function renderClips() {
   const combined = [
-    ...pendingClips.map((p) => ({ id: p.id, text: p.text, device: t("thisDevice"), created_at: p.created_at, pending: true })),
-    ...serverClips.map((c) => ({ id: c.id, text: c.text, device: c.device || t("deviceFallback"), created_at: c.created_at, pending: false }))
+    ...pendingClips.map((p) => ({ id: p.id, text: p.text, device: t("thisDevice"), created_at: p.created_at, kind: "pending" })),
+    ...heldClips.map((h) => ({ id: h.id, text: h.text, device: t("thisDevice"), created_at: h.created_at, kind: "held", reason: h.reason })),
+    ...serverClips.map((c) => ({ id: c.id, text: c.text, device: c.device || t("deviceFallback"), created_at: c.created_at, kind: "server" }))
   ];
   $("#clipMeta").textContent = t("ramMeta", { n: combined.length });
   const list = $("#clipList");
@@ -1162,18 +1247,21 @@ function renderClips() {
   list.replaceChildren(...combined.map((c) => {
     const li = el("li", "clip-row");
     li.dataset.id = c.id;
-    li.dataset.pending = c.pending ? "1" : "0";
+    li.dataset.pending = c.kind === "pending" ? "1" : (c.kind === "held" ? "held" : "0");
     const head = el("div", "item-head");
     const meta = el("div", "item-meta");
     meta.append(el("span", "item-from", c.device));
     const agoStr = fmtAgo(c.created_at);
     if (agoStr) meta.append(el("span", null, "·"), el("span", null, agoStr));
-    if (c.pending) meta.append(el("span", "item-state", "· " + t("pendingTag")));
+    if (c.kind === "pending") meta.append(el("span", "item-state", "· " + t("pendingTag")));
+    else if (c.kind === "held") meta.append(el("span", "item-state", "· " + (c.reason === "tooLarge" ? t("tooLargeTag") : t("staleTag"))));
 
     const ops = el("div", "item-ops");
     const copyBtn = el("button", "btn sm"); copyBtn.type = "button"; copyBtn.dataset.act = "copy";
     copyBtn.append(svg(IC.copy), el("span", null, t("copyBtn")));
     const delBtn = el("button", "btn sm quiet icon danger"); delBtn.type = "button"; delBtn.dataset.act = "del";
+    delBtn.setAttribute("aria-label", t("deleteClipLabel"));
+    delBtn.title = t("deleteClipLabel");
     delBtn.append(svg(IC.x));
     ops.append(copyBtn, delBtn);
     head.append(meta, ops);
@@ -1197,8 +1285,12 @@ $("#clipList").addEventListener("click", async (e) => {
   if (!b) return;
   const row = b.closest("[data-id]");
   const id = row.dataset.id;
-  const isPending = row.dataset.pending === "1";
-  const item = isPending ? pendingClips.find((c) => c.id === id) : serverClips.find((c) => c.id === id);
+  const kind = row.dataset.pending;
+  const item = kind === "1"
+    ? pendingClips.find((c) => c.id === id)
+    : kind === "held"
+      ? heldClips.find((c) => c.id === id)
+      : serverClips.find((c) => c.id === id);
   if (!item) return;
 
   if (b.dataset.act === "copy") {
@@ -1208,8 +1300,16 @@ $("#clipList").addEventListener("click", async (e) => {
     renderClips();
   } else if (b.dataset.act === "del") {
     const savedText = item.text;
-    if (isPending) {
+    if (kind === "1") {
       pendingClips = pendingClips.filter((c) => c.id !== id);
+      expandedClips.delete(id);
+      renderClips(); renderStatus();
+      toast(t("removedClip"));
+      return;
+    }
+    if (kind === "held") {
+      heldClips = heldClips.filter((c) => c.id !== id);
+      expandedClips.delete(id);
       renderClips(); renderStatus();
       toast(t("removedClip"));
       return;
@@ -1218,13 +1318,25 @@ $("#clipList").addEventListener("click", async (e) => {
       const res = await apiFetch(API_CLIP + "/" + encodeURIComponent(id), { method: "DELETE" }, 5000);
       if (res.status === 404) {
         serverClips = serverClips.filter((c) => c.id !== id);
+        expandedClips.delete(id);
         renderClips();
+        pollState();
         return;
       }
       if (!res.ok) { toast(t("deleteFailed")); return; }
       const data = await res.json();
-      lastClipSeq = data.seq;
+      expandedClips.delete(id);
+      if (handleSessionChange(data.session_id)) {
+        renderClips(); renderStatus();
+        pollState();
+        return;
+      }
       serverClips = serverClips.filter((c) => c.id !== id);
+      if (typeof data.seq === "number" && data.seq === lastClipSeq + 1) {
+        lastClipSeq = data.seq;
+      } else {
+        pollState();
+      }
       renderClips();
       toast(t("removedClip"), () => {
         sendClipText(savedText).then(() => toast(t("restoredClip")));
@@ -1236,17 +1348,49 @@ $("#clipList").addEventListener("click", async (e) => {
 });
 
 $("#clearClipsBtn").addEventListener("click", async () => {
-  if (!serverClips.length && !pendingClips.length) return;
+  if (!serverClips.length && !pendingClips.length && !heldClips.length) return;
   const backup = serverClips.length ? serverClips[0].text : null;
-  pendingClips = [];
+  const reqSessionId = sessionId;
+  const pendingIds = new Set(pendingClips.map((c) => c.id));
+  const heldIds = new Set(heldClips.map((c) => c.id));
   try {
     const res = await apiFetch(API_CLIP, { method: "DELETE" }, 5000);
-    if (res.ok) {
-      const data = await res.json();
+    if (res.status === 404) {
+      netState = "expired";
+      renderStatus();
+      return;
+    }
+    if (!res.ok) {
+      toast(t("deleteFailed"));
+      return;
+    }
+    const data = await res.json();
+    if (reqSessionId && sessionId && reqSessionId !== sessionId) {
+      return;
+    }
+    if (handleSessionChange(data.session_id)) {
+      renderClips(); renderStatus();
+      pollState();
+      return;
+    }
+    if (reqSessionId && data.session_id && reqSessionId !== data.session_id) {
+      renderClips(); renderStatus();
+      pollState();
+      return;
+    }
+    pendingClips = pendingClips.filter((c) => !pendingIds.has(c.id));
+    heldClips = heldClips.filter((c) => !heldIds.has(c.id));
+    pendingIds.forEach((id) => expandedClips.delete(id));
+    heldIds.forEach((id) => expandedClips.delete(id));
+    if (typeof data.seq === "number" && data.seq >= lastClipSeq) {
       lastClipSeq = data.seq;
+      serverClips.forEach((c) => expandedClips.delete(c.id));
       serverClips = [];
       renderClips(); renderStatus();
       toast(t("clearedClips"), backup ? () => sendClipText(backup) : null);
+    } else {
+      renderClips(); renderStatus();
+      pollState();
     }
   } catch (_) {
     toast(t("reconnecting"));
@@ -1286,7 +1430,7 @@ $("#sendBtn").addEventListener("click", submitDraft);
 function submitDraft() {
   const text = draft.value;
   if (!text.trim() || netState === "expired") return;
-  if (new Blob([text]).size > maxClipboardBytes) {
+  if (new TextEncoder().encode(JSON.stringify({ text })).length > maxClipboardBytes) {
     toast(t("clipTooLarge"));
     return;
   }
@@ -1298,6 +1442,10 @@ async function sendClipText(text) {
   const pid = "p-" + Math.random().toString(36).slice(2, 10);
   pendingClips.unshift({ id: pid, text, created_at: Math.floor(Date.now() / 1000) });
   renderClips(); renderStatus();
+  if (netState === "reconnecting") {
+    await pollState();
+    return;
+  }
   await flushPendingClips();
 }
 
@@ -1307,6 +1455,7 @@ async function flushPendingClips() {
   try {
     while (pendingClips.length) {
       const next = pendingClips[pendingClips.length - 1];
+      const sentSessionId = sessionId;
       const res = await apiFetch(API_CLIP, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1318,19 +1467,38 @@ async function flushPendingClips() {
         break;
       }
       if (res.status === 413) {
-        pendingClips.pop();
-        if (!draft.value) { draft.value = next.text; resizeDraft(); }
+        const stillPending = pendingClips.some((c) => c.id === next.id);
+        pendingClips = pendingClips.filter((c) => c.id !== next.id);
+        if (stillPending) {
+          if (!draft.value) {
+            draft.value = next.text;
+            resizeDraft();
+            updateSendBtn();
+          } else {
+            heldClips.unshift({ id: next.id, text: next.text, created_at: next.created_at, reason: "tooLarge" });
+          }
+        }
         toast(t("clipTooLarge"));
         renderClips(); renderStatus();
         continue;
       }
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
-      pendingClips.pop();
-      sessionId = data.session_id || sessionId;
-      lastClipSeq = data.seq;
-      if (Array.isArray(data.items)) serverClips = data.items;
+      pendingClips = pendingClips.filter((c) => c.id !== next.id);
       netState = "ok";
+      if (sentSessionId && data.session_id && sentSessionId !== data.session_id) {
+        handleSessionChange(data.session_id);
+        if (typeof data.seq === "number") lastClipSeq = data.seq;
+        if (Array.isArray(data.items)) serverClips = data.items;
+        renderClips(); renderStatus();
+        pollState();
+        break;
+      }
+      if (!sessionId && data.session_id) sessionId = data.session_id;
+      if (typeof data.seq === "number" && data.seq >= lastClipSeq) {
+        lastClipSeq = data.seq;
+        if (Array.isArray(data.items)) serverClips = data.items;
+      }
       renderClips(); renderStatus();
     }
   } catch (_) {
@@ -1351,9 +1519,9 @@ function cleanClientFilename(name) {
   if (enc.encode(out).length > 180) {
     const dot = out.lastIndexOf(".");
     const ext = dot > 0 && out.length - dot <= 16 ? out.slice(dot) : "";
-    let base = dot > 0 ? out.slice(0, dot) : out;
-    while (enc.encode(base + ext).length > 180 && base.length > 1) base = base.slice(0, -1);
-    out = base + ext;
+    const chars = Array.from(ext ? out.slice(0, dot) : out);
+    while (chars.length > 1 && enc.encode(chars.join("") + ext).length > 180) chars.pop();
+    out = chars.join("") + ext;
   }
   return out;
 }
@@ -1423,6 +1591,8 @@ function renderFiles() {
 
     const del = el("button", "btn sm quiet icon danger");
     del.type = "button"; del.dataset.act = "del-file";
+    del.setAttribute("aria-label", t("deleteFileLabel"));
+    del.title = t("deleteFileLabel");
     del.append(svg(IC.x));
     ops.append(dl, del);
     li.append(ico, info, ops);
@@ -1502,7 +1672,7 @@ function runSingleUpload(job) {
     renderFiles();
 
     xhr.open("PUT", API_FILES + "/" + encodeURIComponent(job.name), true);
-    xhr.setRequestHeader("X-LanDesk-Client", clientId);
+    xhr.setRequestHeader("X-SendAcorn-Client", clientId);
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable && ev.total > 0) {
         job.pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
@@ -1578,10 +1748,13 @@ window.addEventListener("drop", (e) => {
 
 // Snippets
 async function loadSnippets() {
+  const reqSession = sessionId;
   try {
     const res = await apiFetch(API_SNIPS + "?t=" + Date.now(), {}, 5000);
     if (!res.ok) return;
     const data = await res.json();
+    if (reqSession && sessionId && reqSession !== sessionId) return;
+    if (typeof data.seq === "number" && data.seq < lastSnipSeq) return;
     lastSnipSeq = data.seq;
     snippetsPersisted = !!data.persisted;
     snippetsCache = data.snippets || [];
@@ -1626,8 +1799,12 @@ function renderSnippets() {
     const cp = el("button", "btn sm"); cp.type = "button"; cp.dataset.act = "copy";
     cp.append(svg(IC.copy), el("span", null, t("copyBtn")));
     const ed = el("button", "btn sm quiet icon"); ed.type = "button"; ed.dataset.act = "edit";
+    ed.setAttribute("aria-label", t("editSnipLabel"));
+    ed.title = t("editSnipLabel");
     ed.append(svg(IC.edit));
     const dl = el("button", "btn sm quiet icon danger"); dl.type = "button"; dl.dataset.act = "del";
+    dl.setAttribute("aria-label", t("deleteSnipLabel"));
+    dl.title = t("deleteSnipLabel");
     dl.append(svg(IC.x));
     ops.append(cp, ed, dl);
 
@@ -1649,7 +1826,7 @@ $("#snipGrid").addEventListener("click", async (e) => {
   if (b.dataset.act === "copy") {
     copyText(item.content, b, card.querySelector("pre"));
   } else if (b.dataset.act === "edit") {
-    openEditor(item);
+    openEditor(item, b);
   } else if (b.dataset.act === "del") {
     if (!confirm(t("confirmDelSnip") + item.title + "?")) return;
     try {
@@ -1667,8 +1844,37 @@ $("#snipGrid").addEventListener("click", async (e) => {
   }
 });
 
+function getFocusable(container) {
+  return Array.from(
+    container.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((node) => !node.hidden && node.offsetParent !== null);
+}
+
+function trapDialogFocus(e, scrim) {
+  if (e.key !== "Tab" || scrim.hidden) return;
+  const focusables = getFocusable(scrim);
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const active = document.activeElement;
+  if (e.shiftKey) {
+    if (active === first || !scrim.contains(active)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else {
+    if (active === last || !scrim.contains(active)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
 const snapForm = () => [$("#fTag").value, $("#fTitle").value, $("#fBody").value].join("\u0000");
-function openEditor(item) {
+function openEditor(item, trigger) {
+  editOpener = trigger || document.activeElement;
   editingId = item ? item.id : null;
   $("#editHeading").textContent = item ? t("editSnipTitle") : t("newSnipBtn");
   $("#fTag").value = item ? item.tag : "";
@@ -1679,12 +1885,16 @@ function openEditor(item) {
   $("#fTitle").focus();
 }
 function closeEditor(force) {
+  if ($("#editDialog").hidden) return;
   if (!force && snapForm() !== editSnapshot && !confirm(t("discardConfirm"))) return;
   editingId = null;
   $("#editDialog").hidden = true;
+  const opener = editOpener;
+  editOpener = null;
+  if (opener && typeof opener.focus === "function" && opener.isConnected) opener.focus();
 }
 
-$("#newSnipBtn").addEventListener("click", () => openEditor(null));
+$("#newSnipBtn").addEventListener("click", (e) => openEditor(null, e.currentTarget));
 $("#saveSnipBtn").addEventListener("click", async () => {
   const title = $("#fTitle").value.trim();
   const content = $("#fBody").value;
@@ -1726,7 +1936,7 @@ function exportSnippets() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "landesk-snippets.json";
+  a.download = "sendacorn-snippets.json";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -1742,6 +1952,9 @@ $("#snipImportInput").addEventListener("change", async () => {
   if (!f) return;
   try {
     const raw = JSON.parse(await f.text());
+    if (raw && typeof raw === "object" && !Array.isArray(raw) && raw.replace === true) {
+      if (!confirm(t("confirmReplaceSnips"))) return;
+    }
     const res = await apiFetch(API_SNIPS + "/import", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1781,7 +1994,8 @@ function renderDevices() {
   }));
 }
 
-function openQrDialog() {
+function openQrDialog(trigger) {
+  qrOpener = trigger || document.activeElement;
   const img = $("#qrImg");
   const errBox = $("#qrErr");
   img.hidden = false;
@@ -1794,21 +2008,34 @@ function openQrDialog() {
   img.src = API_QR + "?t=" + Date.now();
   renderDevices();
   $("#qrDialog").hidden = false;
+  const focusables = getFocusable($("#qrDialog"));
+  if ($("#copyUrlBtn") && !$("#copyUrlBtn").disabled) $("#copyUrlBtn").focus();
+  else if (focusables.length) focusables[0].focus();
 }
-$("#qrOpenBtn").addEventListener("click", openQrDialog);
-$("#connBtn").addEventListener("click", openQrDialog);
+function closeQrDialog() {
+  if ($("#qrDialog").hidden) return;
+  $("#qrDialog").hidden = true;
+  const opener = qrOpener;
+  qrOpener = null;
+  if (opener && typeof opener.focus === "function" && opener.isConnected) opener.focus();
+}
+$("#qrOpenBtn").addEventListener("click", (e) => openQrDialog(e.currentTarget));
+$("#connBtn").addEventListener("click", (e) => openQrDialog(e.currentTarget));
 $("#copyUrlBtn").addEventListener("click", (e) => copyText($("#lanUrl").textContent, e.currentTarget));
 $("#brandLink").addEventListener("click", (e) => { e.preventDefault(); switchView("desk"); });
 
 document.addEventListener("click", (e) => {
-  if (e.target.closest("#qrDialog [data-close]") || e.target === $("#qrDialog")) $("#qrDialog").hidden = true;
+  if (e.target.closest("#qrDialog [data-close]") || e.target === $("#qrDialog")) closeQrDialog();
   if (e.target.closest("#editDialog [data-close]") || e.target === $("#editDialog")) closeEditor(false);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    $("#qrDialog").hidden = true;
+    closeQrDialog();
     if (!$("#editDialog").hidden) closeEditor(false);
+    return;
   }
+  if (!$("#editDialog").hidden) trapDialogFocus(e, $("#editDialog"));
+  else if (!$("#qrDialog").hidden) trapDialogFocus(e, $("#qrDialog"));
 });
 
 // Navigation
@@ -1834,6 +2061,10 @@ function applyI18n() {
   $("#langBtn").textContent = lang === "zh" ? "EN" : "中文";
   document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach((node) => { node.placeholder = t(node.dataset.i18nPh); });
+  $("#themeBtn").setAttribute("aria-label", t("toggleThemeLabel"));
+  document.querySelectorAll(".dialog-head [data-close]").forEach((node) => {
+    node.setAttribute("aria-label", t("closeDialogLabel"));
+  });
   $("#composerHint").textContent = t("hintEnter");
   const helpList = $("#helpList");
   helpList.replaceChildren(...t("helpSteps").map((step) => el("li", null, step)));
@@ -1845,7 +2076,7 @@ function applyI18n() {
 }
 $("#langBtn").addEventListener("click", () => {
   lang = lang === "zh" ? "en" : "zh";
-  safeStoreSet("landesk_lang", lang);
+  safeStoreSet("sendacorn_lang", lang);
   applyI18n();
 });
 $("#themeBtn").addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
@@ -1855,8 +2086,13 @@ async function pollState() {
   if (isPolling || netState === "expired") return;
   isPolling = true;
   try {
-    const q = lastClipSeq >= 0 ? `?clip_seq=${lastClipSeq}&t=${Date.now()}` : `?t=${Date.now()}`;
-    const res = await apiFetch(API_STATE + q, {}, 4000);
+    const params = new URLSearchParams();
+    if (sessionId && lastClipSeq >= 0) {
+      params.set("session_id", sessionId);
+      params.set("clip_seq", String(lastClipSeq));
+    }
+    params.set("t", String(Date.now()));
+    const res = await apiFetch(API_STATE + "?" + params.toString(), {}, 4000);
     if (res.status === 404) {
       netState = "expired";
       renderStatus();
@@ -1871,15 +2107,17 @@ async function pollState() {
     if (data.max_clipboard_bytes) maxClipboardBytes = data.max_clipboard_bytes;
     if (data.lan_url) $("#lanUrl").textContent = data.lan_url;
 
-    const restarted = sessionId && data.session_id && sessionId !== data.session_id;
-    sessionId = data.session_id || sessionId;
+    const restarted = handleSessionChange(data.session_id);
 
     if (data.clip) {
-      if (restarted || !data.clip.unchanged) {
-        lastClipSeq = data.clip.seq;
+      const clipSeq = typeof data.clip.seq === "number" ? data.clip.seq : -1;
+      if (restarted || (!data.clip.unchanged && clipSeq >= lastClipSeq)) {
+        lastClipSeq = clipSeq;
         if (Array.isArray(data.clip.items)) serverClips = data.clip.items;
         renderClips();
       }
+    } else if (restarted) {
+      renderClips();
     }
 
     if (Array.isArray(data.files)) {
@@ -1894,7 +2132,7 @@ async function pollState() {
 
     if (data.snippets) {
       snippetsPersisted = !!data.snippets.persisted;
-      if (data.snippets.seq !== lastSnipSeq) {
+      if (restarted || data.snippets.seq !== lastSnipSeq) {
         await loadSnippets();
       } else {
         $("#persistBanner").hidden = snippetsPersisted;
@@ -1902,7 +2140,7 @@ async function pollState() {
     }
 
     renderStatus();
-    if ((wasReconnecting || restarted) && pendingClips.length) {
+    if (wasReconnecting && !restarted && pendingClips.length) {
       flushPendingClips();
     }
   } catch (_) {
@@ -1935,6 +2173,8 @@ def render_index_html(prefix: str, lan_url: str, version: str) -> bytes:
     safe_prefix_js = json.dumps(prefix).replace("</", "<\\/")
     page = (
         _HTML_TEMPLATE
+        .replace("__ICON_URI__", _ICON_URI)
+        .replace("__FAVICON_URI__", _FAVICON_URI)
         .replace("__PREFIX__", safe_prefix_js)
         .replace("__LAN_URL__", html.escape(lan_url, quote=True))
         .replace("__VERSION__", html.escape(version, quote=True))

@@ -1,4 +1,4 @@
-from landesk.cli import main
+from sendacorn.cli import main
 
 if __name__ == "__main__":
     raise SystemExit(main())

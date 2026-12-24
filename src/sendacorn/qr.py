@@ -346,7 +346,7 @@ def render_svg(text: str, border: int = 4, module_px: int = 6) -> str:
     )
 
 
-def render_terminal(text: str, border: int = 3, ascii_only: bool = False) -> str:
+def render_terminal(text: str, border: int = 4, ascii_only: bool = False) -> str:
     """Render a compact QR code for terminal output (dark modules on light quiet zone)."""
     grid = make_matrix(text)
     n = len(grid)

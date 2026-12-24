@@ -1,10 +1,10 @@
-# LanDesk Project Rules
+# SendAcorn Project Rules
 
 ## Project Goal
-Zero-dependency Python 3 LAN cross-device workbench (`landesk`): two-way RAM-only live clipboard, streaming file transfer, editable snippets board, and offline QR code pairing — requiring zero installation on receiving devices.
+Zero-dependency Python 3 LAN cross-device workbench (`sendacorn`): two-way RAM-only live clipboard, streaming file transfer, editable snippets board, and offline QR code pairing — requiring zero installation on receiving devices.
 
 ## Directory Layout
-- `src/landesk/` — pure Python 3.9+ standard-library package (zero third-party runtime dependencies)
+- `src/sendacorn/` — pure Python 3.9+ standard-library package (zero third-party runtime dependencies)
   - `cli.py` — CLI entry point & argument validation
   - `qr.py` — pure-Python ISO 18004 QR encoder (terminal UTF-8/ASCII + inline SVG)
   - `server.py` — threaded HTTP server, LAN IP discovery, & REST APIs
@@ -12,7 +12,7 @@ Zero-dependency Python 3 LAN cross-device workbench (`landesk`): two-way RAM-onl
 - `tests/` — stdlib `unittest` suite covering unit + live HTTP end-to-end flows
 
 ## Commands
-- Run locally: `PYTHONPATH=src python3 -m landesk`
+- Run locally: `PYTHONPATH=src python3 -m sendacorn`
 - Run tests: `PYTHONPATH=src python3 -m unittest discover -s tests -v`
 - Build package: `python3 -m build` (optional)
 
