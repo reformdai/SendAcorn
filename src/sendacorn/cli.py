@@ -1,4 +1,4 @@
-"""Command-line entry point for LanDesk."""
+"""Command-line entry point for SendAcorn."""
 from __future__ import annotations
 
 import argparse
@@ -6,9 +6,9 @@ import os
 import sys
 from typing import List, Optional
 
-from landesk import __version__
-from landesk.qr import render_terminal
-from landesk.server import create_server
+from sendacorn import __version__
+from sendacorn.qr import render_terminal
+from sendacorn.server import create_server
 
 
 def _enable_windows_vt() -> bool:
@@ -42,9 +42,9 @@ def _can_print_utf8_blocks() -> bool:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="landesk",
+        prog="sendacorn",
         description=(
-            "LanDesk — Zero-dependency LAN workbench: RAM-only live clipboard, "
+            "SendAcorn — Zero-dependency LAN workbench: RAM-only live clipboard, "
             "streaming file drop, editable snippets, and QR pairing."
         ),
     )
@@ -57,8 +57,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Override detected LAN IP for URL & QR code (useful when VPN/TUN is active)",
     )
     parser.add_argument(
-        "-d", "--dir", dest="files_dir", default="./landesk-files",
-        help="Directory for shared files (default: ./landesk-files)",
+        "-d", "--dir", dest="files_dir", default="./sendacorn-files",
+        help="Directory for shared files (default: ./sendacorn-files)",
     )
     parser.add_argument(
         "-t", "--token", default=None,
@@ -79,7 +79,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-qr", action="store_true", help="Do not print QR code in terminal")
     parser.add_argument("-q", "--quiet", action="store_true", help="Suppress access logs")
     parser.add_argument("-v", "--verbose", action="store_true", help="Include polling requests in access logs")
-    parser.add_argument("-V", "--version", action="version", version=f"landesk {__version__}")
+    parser.add_argument("-V", "--version", action="version", version=f"sendacorn {__version__}")
     return parser
 
 
@@ -99,14 +99,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             verbose=args.verbose,
         )
     except (ValueError, OSError) as exc:
-        sys.stderr.write(f"[landesk] Error: {exc}\n")
+        sys.stderr.write(f"[sendacorn] Error: {exc}\n")
         return 1
 
     local_url = f"http://127.0.0.1:{state.port}{state.prefix}/" if state.prefix else f"http://127.0.0.1:{state.port}/"
     lan_url = state.peer_url()
 
     print("=" * 62)
-    print(f"  LanDesk v{__version__}  (Zero-Install LAN Workbench)")
+    print(f"  SendAcorn v{__version__}  (Zero-Install LAN Workbench)")
     print("-" * 62)
     print(f"  Local URL   : {local_url}")
     print(f"  LAN URL     : {lan_url}")
@@ -128,13 +128,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("  Scan with phone / tablet on the same Wi-Fi to connect.")
             print()
         except (ValueError, UnicodeEncodeError) as exc:
-            sys.stderr.write(f"[landesk] Skipping terminal QR: {exc}\n")
+            sys.stderr.write(f"[sendacorn] Skipping terminal QR: {exc}\n")
 
     sys.stdout.flush()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
-        print("\n[landesk] Shutting down cleanly.")
+        print("\n[sendacorn] Shutting down cleanly.")
     finally:
         httpd.server_close()
     return 0

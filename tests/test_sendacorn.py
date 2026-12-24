@@ -1,4 +1,4 @@
-"""Automated unit and live HTTP integration tests for LanDesk."""
+"""Automated unit and live HTTP integration tests for SendAcorn."""
 from __future__ import annotations
 
 import errno
@@ -18,11 +18,11 @@ import urllib.parse
 import urllib.request
 from typing import Dict, Optional
 
-from landesk import __version__
-from landesk.cli import build_parser, main as cli_main
-from landesk.qr import make_matrix, render_svg, render_terminal
-from landesk import server as landesk_server
-from landesk.server import create_server, safe_filename
+from sendacorn import __version__
+from sendacorn.cli import build_parser, main as cli_main
+from sendacorn.qr import make_matrix, render_svg, render_terminal
+from sendacorn import server as sendacorn_server
+from sendacorn.server import create_server, safe_filename
 
 
 class TestQRCode(unittest.TestCase):
@@ -99,20 +99,22 @@ class TestSanitizationAndConfig(unittest.TestCase):
         self.assertEqual(safe_filename(""), "")
 
     def test_publish_no_overwrite_windows_branch(self) -> None:
-        with mock.patch.object(landesk_server.os, "name", "nt"), mock.patch(
-            "landesk.server.os.rename"
-        ) as rename_mock, mock.patch("landesk.server.os.replace") as replace_mock:
-            landesk_server._publish_no_overwrite("tmp.part", "dest.bin")
+        with mock.patch.object(sendacorn_server.os, "name", "nt"), mock.patch(
+            "sendacorn.server.os.rename"
+        ) as rename_mock, mock.patch("sendacorn.server.os.replace") as replace_mock:
+            sendacorn_server._publish_no_overwrite("tmp.part", "dest.bin")
             rename_mock.assert_called_once_with("tmp.part", "dest.bin")
             replace_mock.assert_not_called()
 
             rename_mock.side_effect = FileExistsError("exists")
             with self.assertRaises(FileExistsError):
-                landesk_server._publish_no_overwrite("tmp.part", "dest.bin")
+                sendacorn_server._publish_no_overwrite("tmp.part", "dest.bin")
             replace_mock.assert_not_called()
 
     def test_cli_validation_and_corrupt_snippets_refuse_overwrite(self) -> None:
         parser = build_parser()
+        self.assertEqual(parser.prog, "sendacorn")
+        self.assertEqual(parser.parse_args([]).files_dir, "./sendacorn-files")
         args = parser.parse_args(["--lan-ip", "192.0.2.55", "-v", "--max-upload-mb", "100"])
         self.assertEqual(args.lan_ip, "192.0.2.55")
         self.assertTrue(args.verbose)
@@ -277,6 +279,11 @@ class TestLiveServer(unittest.TestCase):
         self.assertEqual(hdrs.get("Referrer-Policy"), "no-referrer")
         self.assertIn("default-src 'self'", hdrs.get("Content-Security-Policy", ""))
         self.assertIn(f"v{__version__}".encode(), body)
+        self.assertIn(b'<span class="wordmark">SendAcorn</span>', body)
+        self.assertIn(b'<title>SendAcorn', body)
+        self.assertIn(b'<img class="mark" src="data:image/svg+xml;base64,', body)
+        self.assertIn(b'<link rel="icon" type="image/svg+xml"', body)
+        self.assertIn(b'href="data:image/svg+xml;base64,', body)
         # Ensure zero inline onclick XSS patterns remain in rendered HTML
         self.assertNotIn(b"onclick=", body)
 
@@ -318,6 +325,20 @@ class TestLiveServer(unittest.TestCase):
         self.assertIn("clip", st)
         self.assertIn("files", st)
 
+    def test_device_headers_prefer_sendacorn_and_accept_legacy(self) -> None:
+        headers = {"X-LanDesk-Client": "old-test", "X-LanDesk-Device": "Old%20Tab"}
+        code, _, body = self._req(f"{self.base}/api/state", headers=headers)
+        self.assertEqual(code, 200)
+        devices = {d["id"]: d["label"] for d in json.loads(body)["devices"]}
+        self.assertEqual(devices["old-test"], "Old Tab")
+
+        headers.update({"X-SendAcorn-Client": "new-test", "X-SendAcorn-Device": "New%20Tab"})
+        code, _, body = self._req(f"{self.base}/api/state", headers=headers)
+        self.assertEqual(code, 200)
+        devices = {d["id"]: d["label"] for d in json.loads(body)["devices"]}
+        self.assertEqual(devices["new-test"], "New Tab")
+        self.assertEqual(devices["old-test"], "Old Tab")
+
     def test_clipboard_stream_ram_only_and_csrf_guards(self) -> None:
         code, _, body = self._req(f"{self.base}/api/clip")
         self.assertEqual(code, 200)
@@ -341,7 +362,7 @@ class TestLiveServer(unittest.TestCase):
         self.assertEqual(code, 403)
 
         # Valid multi-item clip flow
-        payload = json.dumps({"text": "你好 LanDesk 4090 🚀"}).encode("utf-8")
+        payload = json.dumps({"text": "你好 SendAcorn 4090 🚀"}).encode("utf-8")
         code, _, body = self._req(
             f"{self.base}/api/clip",
             method="POST",
@@ -350,7 +371,7 @@ class TestLiveServer(unittest.TestCase):
         )
         self.assertEqual(code, 200)
         res = json.loads(body)
-        self.assertEqual(res["text"], "你好 LanDesk 4090 🚀")
+        self.assertEqual(res["text"], "你好 SendAcorn 4090 🚀")
         self.assertEqual(res["seq"], 1)
         cid = res["item"]["id"]
         self.assertEqual(os.listdir(self.files_dir), [])
@@ -820,7 +841,7 @@ class TestLiveServer(unittest.TestCase):
                 self.assertEqual(json.load(fh), baseline_snips)
             self.assertFalse(any(n.endswith(".tmp") for n in os.listdir(self.tmp.name)))
 
-        with mock.patch("landesk.server.os.replace", side_effect=OSError("simulated disk full")):
+        with mock.patch("sendacorn.server.os.replace", side_effect=OSError("simulated disk full")):
             # 1. Add fails atomically
             code, _, _ = self._req(
                 f"{self.base}/api/snippets",
@@ -923,7 +944,7 @@ class TestLiveServer(unittest.TestCase):
         # 1. Mid-upload external write must never be overwritten by default rename upload
         tmp_ready = threading.Event()
         created_temps = []
-        orig_create_tmp = landesk_server._create_exclusive_temp_file
+        orig_create_tmp = sendacorn_server._create_exclusive_temp_file
 
         def tracked_create_tmp(directory: str):
             path, fh = orig_create_tmp(directory)
@@ -931,7 +952,7 @@ class TestLiveServer(unittest.TestCase):
             tmp_ready.set()
             return path, fh
 
-        with mock.patch("landesk.server._create_exclusive_temp_file", side_effect=tracked_create_tmp):
+        with mock.patch("sendacorn.server._create_exclusive_temp_file", side_effect=tracked_create_tmp):
             conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
             try:
                 conn.putrequest("PUT", f"/s/{self.token}/api/files/race.txt")
@@ -992,7 +1013,7 @@ class TestLiveServer(unittest.TestCase):
             self.assertEqual(f.read(), b"EXPLICIT_OVERWRITE")
 
         # 3. Persistent publish collision returns explicit 409 and cleans up temp file
-        with mock.patch("landesk.server._publish_no_overwrite", side_effect=FileExistsError("occupied")):
+        with mock.patch("sendacorn.server._publish_no_overwrite", side_effect=FileExistsError("occupied")):
             code, _, _ = self._req(f"{self.base}/api/files/busy.txt", method="PUT", data=b"data")
             self.assertEqual(code, 409)
         self.assertFalse(os.path.exists(os.path.join(self.files_dir, "busy.txt")))
@@ -1001,9 +1022,9 @@ class TestLiveServer(unittest.TestCase):
         # 4. Unsupported atomic publish filesystem fails explicitly without falling back to os.replace
         if os.name != "nt":
             with mock.patch(
-                "landesk.server.os.link",
+                "sendacorn.server.os.link",
                 side_effect=OSError(errno.EOPNOTSUPP, "hard links unsupported"),
-            ), mock.patch("landesk.server.os.replace") as replace_mock:
+            ), mock.patch("sendacorn.server.os.replace") as replace_mock:
                 code, _, _ = self._req(f"{self.base}/api/files/noatomic.txt", method="PUT", data=b"data")
                 self.assertEqual(code, 500)
                 replace_mock.assert_not_called()
@@ -1102,7 +1123,7 @@ class TestLiveServer(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertEqual(json.loads(body)["name"], "video (1).part")
 
-        residual_tmp = ".landesk-upload-deadbeef0011223344556677.part"
+        residual_tmp = ".sendacorn-upload-deadbeef0011223344556677.part"
         with open(os.path.join(self.files_dir, residual_tmp), "wb") as f:
             f.write(b"stale-temp")
 
@@ -1177,7 +1198,7 @@ class TestLiveServer(unittest.TestCase):
             self.assertEqual(code, 404)
 
         chunk = max(io.DEFAULT_BUFFER_SIZE * 2, 16384)
-        orig_open = landesk_server._open_regular_file
+        orig_open = sendacorn_server._open_regular_file
 
         class _HookedReader:
             def __init__(self, inner, on_first_read) -> None:
@@ -1211,8 +1232,8 @@ class TestLiveServer(unittest.TestCase):
                 return _HookedReader(fh, append_more), st
             return fh, st
 
-        with mock.patch("landesk.server.CHUNK_SIZE", chunk), mock.patch(
-            "landesk.server._open_regular_file", side_effect=open_growing
+        with mock.patch("sendacorn.server.CHUNK_SIZE", chunk), mock.patch(
+            "sendacorn.server._open_regular_file", side_effect=open_growing
         ):
             conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
             try:
@@ -1243,8 +1264,8 @@ class TestLiveServer(unittest.TestCase):
                 return _HookedReader(fh, lambda: os.truncate(shrink_path, chunk)), st
             return fh, st
 
-        with mock.patch("landesk.server.CHUNK_SIZE", chunk), mock.patch(
-            "landesk.server._open_regular_file", side_effect=open_shrinking
+        with mock.patch("sendacorn.server.CHUNK_SIZE", chunk), mock.patch(
+            "sendacorn.server._open_regular_file", side_effect=open_shrinking
         ):
             conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
             try:
@@ -1549,7 +1570,7 @@ class TestLiveServer(unittest.TestCase):
 
                         # Upload exception must not leak filename or exception text
                         with mock.patch(
-                            "landesk.server._create_exclusive_temp_file",
+                            "sendacorn.server._create_exclusive_temp_file",
                             side_effect=OSError(secret_exc),
                         ):
                             bad_up = urllib.request.Request(
@@ -1589,7 +1610,7 @@ class TestLiveServer(unittest.TestCase):
 
     def test_list_files_nfc_index_linear_complexity(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            st = landesk_server.LanDeskState(files_dir=tmp, prefix="", lan_ip="192.0.2.1", port=8899)
+            st = sendacorn_server.SendAcornState(files_dir=tmp, prefix="", lan_ip="192.0.2.1", port=8899)
             # Populate 200 metadata entries (including one NFD key) and 200 unmatched files + 1 NFC file
             st.record_file_meta("cafe\u0301.txt", device="NFD-Phone", renamed=False)
             for i in range(199):
@@ -1600,8 +1621,8 @@ class TestLiveServer(unittest.TestCase):
                 with open(os.path.join(tmp, f"plain-{i}.txt"), "wb") as f:
                     f.write(b"y")
 
-            orig_norm = landesk_server.unicodedata.normalize
-            with mock.patch("landesk.server.unicodedata.normalize", wraps=orig_norm) as norm_spy:
+            orig_norm = sendacorn_server.unicodedata.normalize
+            with mock.patch("sendacorn.server.unicodedata.normalize", wraps=orig_norm) as norm_spy:
                 items = st.list_files()
             # Linear: ~200 meta keys + ~201 unmatched entries (~401), far below quadratic 200*200 = 40,000
             self.assertLess(norm_spy.call_count, 600)
@@ -1658,14 +1679,14 @@ class TestLiveServer(unittest.TestCase):
 
                 # Persist snippets to disk via API; temp file uses hidden exclusive prefix
                 created_tmp_names = []
-                orig_create = landesk_server._create_exclusive_temp_file
+                orig_create = sendacorn_server._create_exclusive_temp_file
 
                 def spy_create(*args, **kwargs):
                     path, fh = orig_create(*args, **kwargs)
                     created_tmp_names.append(os.path.basename(path))
                     return path, fh
 
-                with mock.patch("landesk.server._create_exclusive_temp_file", side_effect=spy_create):
+                with mock.patch("sendacorn.server._create_exclusive_temp_file", side_effect=spy_create):
                     code, _, body = self._req(
                         f"{base}/api/snippets",
                         method="POST",
@@ -1674,7 +1695,7 @@ class TestLiveServer(unittest.TestCase):
                     )
                 self.assertEqual(code, 201)
                 self.assertTrue(os.path.isfile(inside_snip))
-                self.assertTrue(any(n.startswith(".landesk-snippets-") for n in created_tmp_names))
+                self.assertTrue(any(n.startswith(".sendacorn-snippets-") for n in created_tmp_names))
 
                 # After write: playbook.json stays hidden from listing and protected on all file routes
                 code, _, body = self._req(f"{base}/api/files")
@@ -1699,7 +1720,7 @@ class TestLiveServer(unittest.TestCase):
                 t.join(timeout=2)
 
     def test_ui_accessibility_clear_race_and_copy_guards(self) -> None:
-        html_text = landesk_server.render_index_html(
+        html_text = sendacorn_server.render_index_html(
             "/s/tok", "http://192.0.2.1:8899/s/tok/", "0.1.0"
         ).decode("utf-8")
         # Toast status role & dialog modal/a11y hooks

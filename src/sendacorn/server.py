@@ -1,4 +1,4 @@
-"""Threaded zero-dependency HTTP server and REST APIs for LanDesk."""
+"""Threaded zero-dependency HTTP server and REST APIs for SendAcorn."""
 from __future__ import annotations
 
 import datetime
@@ -19,9 +19,9 @@ import urllib.parse
 from http import HTTPStatus, server as http_server
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from landesk import __version__
-from landesk.qr import render_svg
-from landesk.ui import render_index_html
+from sendacorn import __version__
+from sendacorn.qr import render_svg
+from sendacorn.ui import render_index_html
 
 CHUNK_SIZE = 1024 * 1024  # 1 MiB streaming buffer
 MAX_CLIPBOARD_BYTES = 2 * 1024 * 1024  # 2 MiB
@@ -79,9 +79,9 @@ DEFAULT_SNIPPETS: List[Dict[str, str]] = [
         "title": "How to use Snippets across devices",
         "content": (
             "1. Click '+ New Snippet' to save frequently used commands, setup steps, or templates.\n"
-            "2. Click 'Export' to back up your playbook, or start LanDesk with:\n"
-            "   landesk --snippets ./my-snippets.json\n"
-            "3. Clipboard text stays strictly in RAM and disappears when LanDesk stops."
+            "2. Click 'Export' to back up your playbook, or start SendAcorn with:\n"
+            "   sendacorn --snippets ./my-snippets.json\n"
+            "3. Clipboard text stays strictly in RAM and disappears when SendAcorn stops."
         ),
     },
 ]
@@ -241,7 +241,7 @@ def _make_collision_name(fname: str, idx: int) -> str:
 def _create_exclusive_temp_file(
     directory: str,
     *,
-    prefix: str = ".landesk-upload-",
+    prefix: str = ".sendacorn-upload-",
     suffix: str = ".part",
     mode: str = "wb",
     encoding: Optional[str] = None,
@@ -421,7 +421,7 @@ def _infer_device_label(user_agent: str, remote_ip: str) -> str:
     return f"{os_name} · {browser}" if browser else os_name
 
 
-class LanDeskState:
+class SendAcornState:
     """Thread-safe runtime state for clipboard (RAM-only), files, snippets, and clients."""
 
     def __init__(
@@ -534,7 +534,7 @@ class LanDeskState:
         try:
             tmp_path, f = _create_exclusive_temp_file(
                 parent,
-                prefix=".landesk-snippets-",
+                prefix=".sendacorn-snippets-",
                 suffix=".tmp",
                 mode="w",
                 encoding="utf-8",
@@ -942,11 +942,11 @@ class ThreadingHTTPServer(socketserver.ThreadingMixIn, http_server.HTTPServer):
         if isinstance(exc, (BrokenPipeError, ConnectionResetError, TimeoutError, OSError)):
             return
         if not self._quiet:
-            sys.stderr.write("[landesk] ERROR internal\n")
+            sys.stderr.write("[sendacorn] ERROR internal\n")
             sys.stderr.flush()
 
 
-def _make_handler(state: LanDeskState, quiet: bool = False, verbose: bool = False):
+def _make_handler(state: SendAcornState, quiet: bool = False, verbose: bool = False):
     prefix = state.prefix  # "" when --no-auth, else "/s/<token>"
     csp_header = (
         "default-src 'self'; img-src 'self' data:; "
@@ -954,7 +954,7 @@ def _make_handler(state: LanDeskState, quiet: bool = False, verbose: bool = Fals
         "base-uri 'none'; frame-ancestors 'none'"
     )
 
-    class LanDeskHandler(http_server.BaseHTTPRequestHandler):
+    class SendAcornHandler(http_server.BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         timeout = 30
 
@@ -968,7 +968,7 @@ def _make_handler(state: LanDeskState, quiet: bool = False, verbose: bool = Fals
             if quiet:
                 return
             stream = sys.stderr if err else sys.stdout
-            stream.write(f"[landesk] {self._safe_client_ip()} {entry}\n")
+            stream.write(f"[sendacorn] {self._safe_client_ip()} {entry}\n")
             stream.flush()
 
         def _raw_request_target(self) -> Optional[str]:
@@ -1088,8 +1088,9 @@ def _make_handler(state: LanDeskState, quiet: bool = False, verbose: bool = Fals
 
         def _client_info(self) -> Tuple[str, str]:
             remote_ip = self.client_address[0] if self.client_address else ""
-            cid = (self.headers.get("X-LanDesk-Client") or "").strip()
-            custom_label = urllib.parse.unquote((self.headers.get("X-LanDesk-Device") or "").strip())
+            cid = (self.headers.get("X-SendAcorn-Client") or self.headers.get("X-LanDesk-Client") or "").strip()
+            label_header = self.headers.get("X-SendAcorn-Device") or self.headers.get("X-LanDesk-Device")
+            custom_label = urllib.parse.unquote((label_header or "").strip())
             label = custom_label or _infer_device_label(self.headers.get("User-Agent", ""), remote_ip)
             return cid, label
 
@@ -1746,13 +1747,13 @@ def _make_handler(state: LanDeskState, quiet: bool = False, verbose: bool = Fals
 
             self._send_bytes(404, "text/plain; charset=utf-8", b"Not Found\n")
 
-    return LanDeskHandler
+    return SendAcornHandler
 
 
 def create_server(
     host: str = "0.0.0.0",
     port: int = 8899,
-    files_dir: str = "./landesk-files",
+    files_dir: str = "./sendacorn-files",
     token: Optional[str] = None,
     no_auth: bool = False,
     snippets_path: Optional[str] = None,
@@ -1760,8 +1761,8 @@ def create_server(
     lan_ip: Optional[str] = None,
     quiet: bool = False,
     verbose: bool = False,
-) -> Tuple[ThreadingHTTPServer, LanDeskState]:
-    """Instantiate a configured LanDesk HTTP server without starting serve_forever()."""
+) -> Tuple[ThreadingHTTPServer, SendAcornState]:
+    """Instantiate a configured SendAcorn HTTP server without starting serve_forever()."""
     if not (0 <= port <= 65535):
         raise ValueError(f"Port must be between 0 and 65535 (got {port})")
     if max_upload_mb is not None and max_upload_mb <= 0:
@@ -1782,7 +1783,7 @@ def create_server(
 
     detected_ip = (lan_ip or "").strip() or detect_lan_ip()
     max_bytes = (max_upload_mb * 1024 * 1024) if max_upload_mb is not None else None
-    state = LanDeskState(
+    state = SendAcornState(
         files_dir=files_dir,
         prefix=prefix,
         lan_ip=detected_ip,

@@ -1,15 +1,27 @@
-"""Self-contained bilingual (EN / ZH) responsive web UI for LanDesk (zero CDN dependencies)."""
+"""Self-contained bilingual (EN / ZH) responsive web UI for SendAcorn (zero CDN dependencies)."""
 from __future__ import annotations
 
 import html
 import json
+from base64 import b64encode
+from importlib.resources import files
+
+
+def _svg_uri(name: str) -> str:
+    data = files(__package__).joinpath(name).read_bytes()
+    return "data:image/svg+xml;base64," + b64encode(data).decode("ascii")
+
+
+_ICON_URI = _svg_uri("icon.svg")
+_FAVICON_URI = _svg_uri("favicon.svg")
 
 _HTML_TEMPLATE = r"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>LanDesk · LAN Workbench</title>
+<title>SendAcorn · Wi-Fi File Transfer &amp; Shared Clipboard</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="__FAVICON_URI__">
 <style>
 :root {
   --bg: #f6f6f3;
@@ -96,15 +108,11 @@ svg.ic { width: 16px; height: 16px; flex-shrink: 0; display: block; }
 }
 .topbar-in {
   max-width: 1180px; height: 100%; margin: 0 auto; padding: 0 20px;
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto 1fr; align-items: center; gap: 16px;
 }
 .brand-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); }
-.mark {
-  width: 28px; height: 28px; border-radius: 8px;
-  background: var(--primary-bg); color: var(--primary-ink);
-  display: grid; place-items: center; flex-shrink: 0;
-}
+.mark { flex-shrink: 0; }
 .wordmark { font-size: 16px; font-weight: 700; letter-spacing: -0.025em; }
 .ver-tag { font-size: var(--text-sm); color: var(--muted); font-weight: 500; }
 .vdiv { width: 1px; height: 16px; background: var(--line-strong); flex-shrink: 0; }
@@ -476,6 +484,9 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 [data-theme="dark"] .toast button { color: #2457f5; }
 
 /* Mobile */
+@media (max-width: 1000px) {
+  .ver-tag, .vdiv { display: none; }
+}
 @media (max-width: 840px) {
   .topbar { height: auto; }
   .topbar-in {
@@ -513,15 +524,11 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
   <div class="topbar-in">
     <div class="brand-group">
       <a class="brand" href="#top" id="brandLink">
-        <span class="mark" aria-hidden="true">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M7 8h11l-3-3"/><path d="M17 16H6l3 3"/>
-          </svg>
-        </span>
-        <span class="wordmark">LanDesk</span>
-        <span class="ver-tag hide-sm">v__VERSION__</span>
+        <img class="mark" src="__ICON_URI__" width="28" height="28" alt="">
+        <span class="wordmark">SendAcorn</span>
+        <span class="ver-tag">v__VERSION__</span>
       </a>
-      <span class="vdiv hide-sm"></span>
+      <span class="vdiv"></span>
       <button class="conn-btn" id="connBtn" type="button">
         <i class="conn-dot"></i>
         <span id="connText">Connected</span>
@@ -658,7 +665,7 @@ details.help ol { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direc
 <div class="scrim" id="qrDialog" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="qrHeading">
     <div class="dialog-head">
-      <h3 id="qrHeading" data-i18n="qrTitle">Scan to Connect</h3>
+      <h3 id="qrHeading" data-i18n="qrTitle">Connect to SendAcorn</h3>
       <button class="btn quiet icon sm" data-close type="button" aria-label="Close">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
@@ -762,7 +769,7 @@ const I18N = {
     exportBtn: "Export",
     newSnipBtn: "New Snippet",
     editSnipTitle: "Edit Snippet",
-    qrTitle: "Scan to Connect",
+    qrTitle: "Connect to SendAcorn",
     copyBtn: "Copy",
     copiedBtn: "Copied",
     downloadBtn: "Download",
@@ -779,7 +786,7 @@ const I18N = {
     helpTitle: "Can't open on phone? Troubleshooting",
     helpSteps: [
       "Ensure phone and host are on the same Wi-Fi (guest Wi-Fi often enables AP isolation).",
-      "If a VPN/TUN proxy is active, override the IP with: landesk --lan-ip <your-wifi-ip>",
+      "If a VPN/TUN proxy is active, override the IP with: sendacorn --lan-ip <your-wifi-ip>",
       "On Windows, allow Python on Private networks in the Firewall prompt.",
       "On WSL2, default NAT is unreachable from phones; use mirrored networking or run on Windows."
     ],
@@ -787,7 +794,7 @@ const I18N = {
     connectedMany: "Connected · {n} devices",
     reconnecting: "Reconnecting...",
     expired: "Session expired",
-    expiredBannerTitle: "LanDesk restarted and rotated its access token.",
+    expiredBannerTitle: "SendAcorn restarted and rotated its access token.",
     expiredBannerSub: "Scan the new QR code in your terminal to reconnect (use --token to keep a fixed URL).",
     reconnectBannerTitle: "Connection interrupted.",
     reconnectBannerSub: "Retrying automatically. Your local content will not be overwritten.",
@@ -820,7 +827,7 @@ const I18N = {
     uploadCanceled: "Upload canceled",
     uploadTooLarge: "Exceeds max file size: ",
     clipTooLarge: "Text exceeds 2 MB clipboard limit",
-    confirmDelFile: "Delete this file from LanDesk?",
+    confirmDelFile: "Delete this file from SendAcorn?",
     deleted: "Deleted: ",
     deleteFailed: "Delete failed",
     confirmDelSnip: "Delete snippet: ",
@@ -872,7 +879,7 @@ const I18N = {
     exportBtn: "导出",
     newSnipBtn: "新建片段",
     editSnipTitle: "编辑片段",
-    qrTitle: "扫码连接 LanDesk",
+    qrTitle: "扫码连接 SendAcorn",
     copyBtn: "复制",
     copiedBtn: "已复制",
     downloadBtn: "下载",
@@ -889,7 +896,7 @@ const I18N = {
     helpTitle: "手机扫完打不开？查看排查",
     helpSteps: [
       "确认手机与主机连在同一 Wi-Fi，且路由器未开启 AP 隔离。",
-      "若开启 VPN/代理 TUN 模式导致 IP 识别有误，可用 landesk --lan-ip <局域网IP> 指定。",
+      "若开启 VPN/代理 TUN 模式导致 IP 识别有误，可用 sendacorn --lan-ip <局域网IP> 指定。",
       "Windows 首次启动请在防火墙弹窗勾选允许专用网络访问。",
       "WSL2 默认 NAT 手机不可直达，建议改用 mirrored 网络或在 Windows 侧运行。"
     ],
@@ -897,7 +904,7 @@ const I18N = {
     connectedMany: "已连接 · {n} 台设备",
     reconnecting: "连接中断，重试中...",
     expired: "会话已失效",
-    expiredBannerTitle: "LanDesk 服务已重启，访问 Token 已更新。",
+    expiredBannerTitle: "SendAcorn 服务已重启，访问 Token 已更新。",
     expiredBannerSub: "请重新扫描主机终端里的二维码（如需固定地址，启动时传 --token）。",
     reconnectBannerTitle: "与主机连接暂时中断。",
     reconnectBannerSub: "正在自动重连，当前页面内容不会被覆盖。",
@@ -990,13 +997,18 @@ const isCoarse = matchMedia("(pointer: coarse)").matches;
 function safeStoreGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
 function safeStoreSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
 
-let clientId = safeStoreGet("landesk_cid");
-if (!clientId || !/^[A-Za-z0-9_-]{4,32}$/.test(clientId)) {
-  clientId = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-  safeStoreSet("landesk_cid", clientId);
+// Read old preferences on the same origin without changing the old keys.
+function readPreference(name) {
+  return safeStoreGet("sendacorn_" + name) || safeStoreGet("landesk_" + name);
 }
 
-let lang = safeStoreGet("landesk_lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
+let clientId = readPreference("cid");
+if (!clientId || !/^[A-Za-z0-9_-]{4,32}$/.test(clientId)) {
+  clientId = "c" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+safeStoreSet("sendacorn_cid", clientId);
+
+let lang = readPreference("lang") || ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en");
 const t = (k, vars) => {
   let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
   if (vars && typeof s === "string") {
@@ -1005,12 +1017,12 @@ const t = (k, vars) => {
   return s;
 };
 
-let theme = safeStoreGet("landesk_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+let theme = readPreference("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 function applyTheme(next) {
   theme = next;
   document.documentElement.dataset.theme = next;
   $("#themeIc").innerHTML = next === "dark" ? IC.sun : IC.moon;
-  safeStoreSet("landesk_theme", next);
+  safeStoreSet("sendacorn_theme", next);
 }
 
 function fmtSize(n) {
@@ -1066,7 +1078,7 @@ let currentView = "desk";
 async function apiFetch(url, opts, timeoutMs) {
   const ctrl = new AbortController();
   const tid = setTimeout(() => ctrl.abort(), timeoutMs || 5000);
-  const headers = Object.assign({ "X-LanDesk-Client": clientId }, (opts && opts.headers) || {});
+  const headers = Object.assign({ "X-SendAcorn-Client": clientId }, (opts && opts.headers) || {});
   try {
     return await fetch(url, Object.assign({}, opts || {}, { headers, signal: ctrl.signal }));
   } finally {
@@ -1660,7 +1672,7 @@ function runSingleUpload(job) {
     renderFiles();
 
     xhr.open("PUT", API_FILES + "/" + encodeURIComponent(job.name), true);
-    xhr.setRequestHeader("X-LanDesk-Client", clientId);
+    xhr.setRequestHeader("X-SendAcorn-Client", clientId);
     xhr.upload.onprogress = (ev) => {
       if (ev.lengthComputable && ev.total > 0) {
         job.pct = Math.min(100, Math.round((ev.loaded / ev.total) * 100));
@@ -1924,7 +1936,7 @@ function exportSnippets() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "landesk-snippets.json";
+  a.download = "sendacorn-snippets.json";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -2064,7 +2076,7 @@ function applyI18n() {
 }
 $("#langBtn").addEventListener("click", () => {
   lang = lang === "zh" ? "en" : "zh";
-  safeStoreSet("landesk_lang", lang);
+  safeStoreSet("sendacorn_lang", lang);
   applyI18n();
 });
 $("#themeBtn").addEventListener("click", () => applyTheme(theme === "dark" ? "light" : "dark"));
@@ -2161,6 +2173,8 @@ def render_index_html(prefix: str, lan_url: str, version: str) -> bytes:
     safe_prefix_js = json.dumps(prefix).replace("</", "<\\/")
     page = (
         _HTML_TEMPLATE
+        .replace("__ICON_URI__", _ICON_URI)
+        .replace("__FAVICON_URI__", _FAVICON_URI)
         .replace("__PREFIX__", safe_prefix_js)
         .replace("__LAN_URL__", html.escape(lan_url, quote=True))
         .replace("__VERSION__", html.escape(version, quote=True))
